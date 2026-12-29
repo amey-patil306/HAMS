@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% set title = "Data request #" ~ pr.id %}
+{% block content %}
+<div class="box">
+  <table class="kv compact">
+    <tr><th>Type</th><td>{{ pr.request_type }}</td></tr>
+    <tr><th>Requested by</th><td>{{ pr.requester_name }}</td></tr>
+    <tr><th>Whose data</th><td>{{ pr.subject_name }}</td></tr>
+    <tr><th>Details</th><td>{{ pr.details or '' }}</td></tr>
+    <tr><th>Received</th><td>{{ pr.created_at|dt }} by {{ pr.received_by.full_name }}</td></tr>
+    <tr><th>Status</th><td>{{ pr.status }}{% if pr.handled_at %} — {{ pr.handled_at|dt }} by {{ pr.handled_by.full_name }}{% endif %}</td></tr>
+    {% if pr.outcome %}<tr><th>Outcome</th><td><pre class="small">{{ pr.outcome }}</pre></td></tr>{% endif %}
+  </table>
+</div>
+
+<h2>Where this name appears ({{ hits|length }})</h2>
+<div class="box">
+  <table class="compact">
+    <tr><th>Record</th><th>Field</th><th>Value</th></tr>
+    {% for h in hits %}<tr><td>{% if h.table == 'asset' %}<a href="{{ url_for('assets.detail', asset_id=h.record_id) }}">{{ h.label }}</a>{% else %}{{ h.label }}{% endif %}</td><td>{{ h.field }}</td><td>{{ h.value }}</td></tr>
+    {% else %}<tr><td colspan="3" class="muted">Not found in any personal field.</td></tr>{% endfor %}
+  </table>
+  <p class="small muted">Audit log entries are legal records and are not changed; they remain visible only to Admin and Auditor.</p>
+</div>
+
+{% if pr.status == 'open' %}
+<form method="post" class="box">
+  {{ csrf() }}
+  <label>Outcome / notes<textarea name="outcome" placeholder="What was provided or corrected, or why the request was refused"></textarea></label>
+  <div class="btn-row">
+    {% if pr.request_type == 'erase' %}
+    <button type="submit" name="action" value="erase" class="danger" formnovalidate>Erase name from {{ hits|length }} record(s) and close</button>
+    {% endif %}
+    <button type="submit" name="action" value="complete">Mark completed</button>
+    <button type="submit" name="action" value="reject" class="secondary">Refuse request</button>
+  </div>
+</form>
+{% endif %}
+{% endblock %}

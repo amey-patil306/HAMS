@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, pager, tabs, status_pill %}
+{% set title = "Transfers and loans" %}
+{% block content %}
+{{ tabs([('pending', 'Waiting for acceptance'), ('loans', 'Loans out'), ('all', 'All')], show, 'control.transfers') }}
+<p class="help">To request a transfer, open the asset and choose <b>Transfer / lend to another department</b>.</p>
+<div class="box"><div class="table-wrap"><table class="compact">
+  <tr><th>Asset</th><th>From</th><th>To</th><th>Reason</th><th>Requested</th><th>Status</th><th></th></tr>
+  {% for t in page.items %}
+  <tr><td><a href="{{ url_for('assets.detail', asset_id=t.asset.id) }}">{{ t.asset.tag }}</a><div class="small muted">{{ t.asset.name }}</div></td>
+    <td>{{ t.from_department.name if t.from_department else 'Store' }}</td>
+    <td>{{ t.to_department.name }}{% if t.to_location %}<div class="small muted">{{ t.to_location.name }}</div>{% endif %}</td>
+    <td>{{ t.reason }}{% if t.is_loan %}<div><span class="pill change">Loan until {{ t.return_due|d }}</span>{% if t.status == 'accepted' and t.return_due < today %} <span class="pill reject">OVERDUE</span>{% endif %}</div>{% endif %}</td>
+    <td class="nowrap">{{ t.created_at|dt }}<div class="small muted">{{ t.requested_by.full_name }}</div></td>
+    <td>{{ t.status|capitalize }}{% if t.decided_by %}<div class="small muted">{{ t.decided_by.full_name }} {{ t.decided_at|dt }}{% if t.decision_note %}: {{ t.decision_note }}{% endif %}</div>{% endif %}</td>
+    <td class="nowrap">
+      {% if t.status == 'pending' and can_decide(current_user, t) %}
+        <form method="post" action="{{ url_for('control.transfer_action', transfer_id=t.id, action='accept') }}" class="inline">{{ csrf() }}<button class="small" type="submit">Accept</button></form>
+        <form method="post" action="{{ url_for('control.transfer_action', transfer_id=t.id, action='reject') }}" class="inline">{{ csrf() }}<input name="note" placeholder="Reason" required minlength="3" class="small"><button class="small danger" type="submit">Reject</button></form>
+      {% elif t.status == 'pending' and t.requested_by_id == current_user.id %}
+        <form method="post" action="{{ url_for('control.transfer_action', transfer_id=t.id, action='cancel') }}" class="inline">{{ csrf() }}<button class="small secondary" type="submit">Cancel</button></form>
+      {% elif t.is_loan and t.status == 'accepted' %}
+        <form method="post" action="{{ url_for('control.transfer_action', transfer_id=t.id, action='return') }}" class="inline">{{ csrf() }}<button class="small secondary" type="submit">Record return</button></form>
+      {% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="muted">Nothing here.</td></tr>{% endfor %}
+</table></div>{{ pager(page) }}</div>
+{% endblock %}

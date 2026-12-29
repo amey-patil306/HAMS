@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, field_error %}
+{% set title = ("Edit " if obj else "Add ") ~ spec.singular %}
+{% block content %}
+<form method="post" class="box">
+  {{ csrf() }}
+  <div class="grid wide">
+  {% for f in spec.fields %}
+    {% set v = values.get(f.name) if f.name in values else (obj[f.name] if obj else none) %}
+    {% if f.kind == 'bool' %}
+      <label class="check span-all"><input type="checkbox" name="{{ f.name }}" value="1" {{ 'checked' if v }}> {{ f.label }}</label>
+    {% elif f.kind == 'json_list' %}
+      <div class="span-all"><label>{{ f.label }}</label>{% if f.help %}<div class="help">{{ f.help }}</div>{% endif %}
+        <div class="checks">
+        {% for key, lab in field_labels.items() if key not in ('tag', 'name', 'category_id', 'status', 'department_id', 'location_id') %}
+          <label class="check"><input type="checkbox" name="{{ f.name }}" value="{{ key }}" {{ 'checked' if v and key in v }}> {{ lab }}</label>
+        {% endfor %}
+        </div></div>
+    {% else %}
+      <label class="{{ 'has-error' if errors.get(f.name) }}">{{ f.label }}{% if f.required %} <span class="req">*</span>{% endif %}
+        {% if f.kind == 'fk' %}
+          <select name="{{ f.name }}" {{ 'required' if f.required }}><option value="">— Select —</option>
+            {% for val, text in fk_options[f.name] %}<option value="{{ val }}" {{ 'selected' if val|string == v|string }}>{{ text }}</option>{% endfor %}</select>
+        {% elif f.kind == 'select' %}
+          <select name="{{ f.name }}" {{ 'required' if f.required }}><option value="">— Select —</option>
+            {% for val, text in f.options %}<option value="{{ val }}" {{ 'selected' if val == v }}>{{ text }}</option>{% endfor %}</select>
+        {% elif f.kind == 'int' %}
+          <input type="number" name="{{ f.name }}" value="{{ v if v is not none else '' }}" min="0" max="100">
+        {% else %}
+          <input type="{{ 'email' if f.kind == 'email' else 'text' }}" name="{{ f.name }}" value="{{ v if v is not none else '' }}" maxlength="200" {{ 'required' if f.required }}>
+        {% endif %}
+        {% if f.help %}<span class="help">{{ f.help }}</span>{% endif %}
+        {{ field_error(errors, f.name) }}
+      </label>
+    {% endif %}
+  {% endfor %}
+  </div>
+  <div class="btn-row"><button type="submit">Save</button><a class="btn secondary" href="{{ url_for('masters.index', kind=spec.kind) }}">Cancel</a></div>
+</form>
+{% endblock %}

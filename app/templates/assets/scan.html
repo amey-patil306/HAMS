@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% set title = "Scan an asset" %}
+{% block content %}
+<form class="box" method="get" action="{{ url_for('main.scan') }}">
+  <label>Scan the QR code / barcode / RFID tag, or type the asset tag
+    <input name="q" value="{{ q }}" data-scan-box autocomplete="off" inputmode="text" required></label>
+  <div class="btn-row"><button type="submit">Find</button></div>
+  <p class="small muted">On a phone, use the camera app to scan the QR label; it opens this portal at the asset's page.
+    USB and RFID readers work like a keyboard: click in the box and scan.</p>
+</form>
+{% endblock %}

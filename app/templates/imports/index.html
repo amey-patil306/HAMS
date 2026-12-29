@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, pager %}
+{% set title = "Import assets" %}
+{% block content %}
+<div class="two-col">
+  <form method="post" action="{{ url_for('imports.upload') }}" enctype="multipart/form-data" class="box">
+    {{ csrf() }}
+    <h2>1. Upload</h2>
+    <label>Excel (.xlsx) or CSV file<input type="file" name="file" accept=".xlsx,.csv" required></label>
+    <label class="check"><input type="checkbox" name="overwrite_blanks" value="1"> Blank cells erase existing values (normally blank cells are ignored)</label>
+    <div class="btn-row"><button type="submit">Upload and preview</button>
+      <a class="btn secondary" href="{{ url_for('imports.template') }}">Download template</a></div>
+  </form>
+  <div class="box">
+    <h2>How it works</h2>
+    <ol class="small">
+      <li>Upload. Nothing changes yet.</li>
+      <li>Preview shows each row as <span class="pill add">add</span>, <span class="pill change">change</span>, <span class="pill unchanged">unchanged</span> or <span class="pill reject">reject</span> with reasons.</li>
+      <li>Map unknown department, category, make, model, supplier or location names to the right entry. The mapping is remembered.</li>
+      <li>Confirm. Every change is recorded with the import number. Download the error file to fix rejected rows.</li>
+    </ol>
+    <p class="small"><b>Never</b> include passwords or BitLocker recovery keys. Files with such columns are refused.</p>
+  </div>
+</div>
+<div class="box">
+  <h2>Previous imports</h2>
+  <div class="table-wrap"><table class="compact">
+    <tr><th>#</th><th>File</th><th>By</th><th>Uploaded</th><th>State</th><th class="right">Add</th><th class="right">Change</th><th class="right">Reject</th><th></th></tr>
+    {% for b in page.items %}
+    <tr><td>{{ b.id }}</td><td>{{ b.filename }}</td><td>{{ b.uploaded_by.full_name }}</td><td class="nowrap">{{ b.created_at|dt }}</td>
+      <td><span class="pill {{ 'add' if b.status == 'committed' else ('unchanged' if b.status == 'cancelled' else 'change') }}">{{ b.status }}</span></td>
+      <td class="right">{{ (b.counts or {}).get('added', (b.counts or {}).get('add', '')) }}</td>
+      <td class="right">{{ (b.counts or {}).get('changed', (b.counts or {}).get('change', '')) }}</td>
+      <td class="right">{{ (b.counts or {}).get('reject', '') }}</td>
+      <td><a href="{{ url_for('imports.preview', batch_id=b.id) }}">Open</a></td></tr>
+    {% else %}<tr><td colspan="9" class="muted">No imports yet.</td></tr>{% endfor %}
+  </table></div>
+  {{ pager(page) }}
+</div>
+{% endblock %}

@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager, status_pill, sort_th, select %}
+{% set title = "Assets" %}
+{% block content %}
+<form class="box tight" method="get" data-autosubmit>
+  <div class="row">
+    <label class="grow">Search (tag, serial, name, computer{% if 'assigned_user' not in hidden %}, user{% endif %})<input name="q" value="{{ args.get('q', '') }}" autocomplete="off"></label>
+    <label>Status<select name="status"><option value="">All</option><option value="active" {{ 'selected' if args.get('status') == 'active' }}>All except disposed</option>
+      {% for s in statuses %}<option value="{{ s.value }}" {{ 'selected' if args.get('status') == s.value }}>{{ s.label }}</option>{% endfor %}</select></label>
+    <label>Department{{ select('department', filters.department, args.get('department', ''), blank='All') }}</label>
+    <label>Category{{ select('category', filters.category, args.get('category', ''), blank='All') }}</label>
+    {% if 'supplier_id' not in hidden %}<label>Supplier{{ select('supplier', filters.supplier, args.get('supplier', ''), blank='All') }}</label>{% endif %}
+    <label>Make{{ select('make', filters.make, args.get('make', ''), blank='All') }}</label>
+    <label>Criticality<select name="criticality"><option value="">All</option>{% for c in criticalities %}<option {{ 'selected' if args.get('criticality') == c }}>{{ c }}</option>{% endfor %}</select></label>
+    {% for k in ('sort', 'warranty_before', 'warranty_after', 'location') %}{% if args.get(k) %}<input type="hidden" name="{{ k }}" value="{{ args[k] }}">{% endif %}{% endfor %}
+    <button type="submit">Search</button>
+    <a class="btn secondary" href="{{ url_for('assets.index') }}">Clear</a>
+  </div>
+</form>
+
+<div class="btn-row noprint">
+  {% if summary %}<span class="muted">Filtered by {{ summary }}.</span>{% endif %}
+  <span class="spacer"></span>
+  {% if can(P.ASSET_EXPORT) %}
+  <a class="btn secondary small" href="{{ url_for('assets.export', fmt='xlsx', **args) }}">Export to Excel</a>
+  <a class="btn secondary small" href="{{ url_for('assets.export', fmt='csv', **args) }}">Export CSV</a>
+  {% endif %}
+  {% if can(P.LABELS_PRINT) and page.total and page.total <= 500 %}<a class="btn secondary small" href="{{ url_for('assets.labels', **args) }}">Print labels ({{ page.total }})</a>{% endif %}
+  {% if can(P.ASSET_CREATE) %}<a class="btn small" href="{{ url_for('assets.create') }}">+ Register asset</a>{% endif %}
+</div>
+
+<div class="box">
+  <div class="table-wrap">
+  <table>
+    <tr>
+      {{ sort_th('Tag', 'tag', sort_url, args) }}
+      {{ sort_th('Name', 'name', sort_url, args) }}
+      <th class="hide-mobile">Category</th>
+      {{ sort_th('Serial', 'serial', sort_url, args) }}
+      <th>Department / location</th>
+      {{ sort_th('Status', 'status', sort_url, args) }}
+      {{ sort_th('Warranty end', 'warranty_end', sort_url, args) }}
+      {% if 'cost' not in hidden %}{{ sort_th('Cost', 'cost', sort_url, args) }}{% endif %}
+    </tr>
+    {% for a in page.items %}
+    <tr>
+      <td class="nowrap"><a href="{{ url_for('assets.detail', asset_id=a.id) }}">{{ a.tag }}</a></td>
+      <td>{{ a.name }}{% if a.computer_name %}<div class="small muted">{{ a.computer_name }}</div>{% endif %}</td>
+      <td class="hide-mobile">{{ a.category.name if a.category }}{% if a.sub_category %} / {{ a.sub_category.name }}{% endif %}</td>
+      <td class="mono small">{{ a.serial_no or '' }}</td>
+      <td>{{ a.department.name if a.department else '' }}{% if a.location %}<div class="small muted">{{ a.location.name }}</div>{% endif %}</td>
+      <td>{{ status_pill(a.status) }}</td>
+      <td class="nowrap">{{ a.warranty_end|d }}</td>
+      {% if 'cost' not in hidden %}<td class="right nowrap">{{ a.cost|money }}</td>{% endif %}
+    </tr>
+    {% else %}
+    <tr><td colspan="8" class="muted">No assets match.</td></tr>
+    {% endfor %}
+  </table>
+  </div>
+  {{ pager(page) }}
+</div>
+{% endblock %}

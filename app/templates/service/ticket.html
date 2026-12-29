@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, prio, status_pill %}
+{% set title = "Ticket " ~ t.number %}
+{% block content %}
+<div class="two-col">
+<div>
+  <div class="box tight">
+    <h3>{{ t.number }} {{ prio(t.priority) }} <span class="pill">{{ t.status_enum.label }}</span></h3>
+    <table class="kv compact">
+      <tr><th>Asset</th><td><a href="{{ url_for('assets.detail', asset_id=t.asset.id) }}">{{ t.asset.tag }}</a> — {{ t.asset.name }} {{ status_pill(t.asset.status) }}</td></tr>
+      <tr><th>Department</th><td>{{ t.asset.department.name if t.asset.department }}{% if t.asset.location %} · {{ t.asset.location.name }}{% endif %}</td></tr>
+      <tr><th>Problem</th><td>{{ t.problem }}</td></tr>
+      <tr><th>Reported by</th><td>{{ t.reported_by.full_name if t.reported_by else 'System' }} on {{ t.opened_at|dt }}{% if t.source == 'pm_fail' %} (failed PM / calibration){% elif t.source == 'scan' %} (from scan){% endif %}</td></tr>
+      <tr><th>Assigned</th><td>{{ t.assigned_to.full_name if t.assigned_to else '' }}{% if t.vendor %} · Vendor: {{ t.vendor }}{% endif %}{% if t.assigned_at %} <span class="muted small">({{ t.assigned_at|dt }})</span>{% endif %}</td></tr>
+      <tr><th>Response time</th><td>{{ fmt(t.response_minutes) or '—' }}</td></tr>
+      <tr><th>Repair time</th><td>{{ fmt(t.repair_minutes) or '—' }}</td></tr>
+      <tr><th>Downtime</th><td>{{ fmt(t.downtime_minutes) }}</td></tr>
+      {% if t.parts %}<tr><th>Parts</th><td>{{ t.parts }}</td></tr>{% endif %}
+      {% if t.cost is not none and can(P.FINANCE_VIEW) %}<tr><th>Cost</th><td>{{ t.cost|money }}</td></tr>{% endif %}
+      {% if t.closed_at %}<tr><th>Closed</th><td>{{ t.closed_at|dt }}{% if t.reporter_confirmed %} · confirmed by reporter{% endif %}</td></tr>{% endif %}
+    </table>
+  </div>
+  {% if t.work_done %}<div class="box tight"><h3>Work log</h3><pre class="log">{{ t.work_done }}</pre></div>{% endif %}
+  {% set att_entity_type = 'ticket' %}{% set att_entity_id = t.id %}{% set att_default_kind = 'report' %}
+  {% include "_attachments.html" %}
+</div>
+<div class="actions-panel">
+  {% if can(P.TICKET_MANAGE) and t.status_enum.active %}
+  <details open><summary>Assign</summary><div>
+    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="assign">
+      <label>Engineer<select name="engineer_id"><option value="">— vendor only —</option>{% for e in engineers %}<option value="{{ e.id }}" {{ 'selected' if e.id == t.assigned_to_id }}>{{ e.full_name }}</option>{% endfor %}</select></label>
+      <label>Vendor (if sent out)<input name="vendor" value="{{ t.vendor or '' }}" maxlength="200"></label>
+      <div class="btn-row"><button type="submit">Assign</button></div></form></div></details>
+  <details><summary>Work</summary><div class="btn-row">
+    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="start"><button type="submit" class="secondary">Start work</button></form>
+    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="wait"><input name="note" placeholder="Waiting for…" required><button type="submit" class="secondary">Waiting for spare / vendor</button></form>
+  </div></details>
+  <details open><summary>Resolve</summary><div>
+    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="resolve">
+      <label>Work done<textarea name="work_done" rows="3" required minlength="3"></textarea></label>
+      <label>Parts used<input name="parts" maxlength="500"></label>
+      {% if can(P.FINANCE_VIEW) or can(P.TICKET_MANAGE) %}<label>Cost (₹)<input name="cost" inputmode="decimal"></label>{% endif %}
+      <div class="btn-row"><button type="submit">Mark resolved</button></div>
+      <p class="help">The reporter then confirms the fix before the ticket closes.</p></form></div></details>
+  {% endif %}
+  {% if t.status == 'resolved' and (t.reported_by_id == current_user.id or current_user.role == 'admin' or not t.reported_by_id) %}
+  <details open><summary>Confirm the fix</summary><div>
+    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="confirm"><div class="btn-row"><button type="submit">Working — close ticket</button></div></form>
+    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="reopen"><label>Still not working?<input name="note" required minlength="3"></label><div class="btn-row"><button type="submit" class="danger">Re-open</button></div></form>
+  </div></details>
+  {% elif t.status == 'resolved' %}<p class="notice">Resolved. Waiting for {{ t.reported_by.full_name }} to confirm.</p>{% endif %}
+</div>
+</div>
+{% endblock %}

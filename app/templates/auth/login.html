@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, icon %}
+{% block title %}Sign in{% endblock %}
+{% block body_class %}auth{% endblock %}
+{% block header %}{% endblock %}
+{% block page_header %}{% endblock %}
+{% block flashes %}{% endblock %}
+{% block content %}
+<section class="auth-brand" aria-hidden="true">
+  <div class="logo-plate"><img src="{{ url_for('static', filename='img/logo-banner.png') }}" alt=""></div>
+  <div>
+    <h2>Every device, accounted for.</h2>
+    <p>One register for medical equipment, IT and hospital assets: from purchase and PM to recall and disposal.</p>
+    <ul class="auth-points">
+      <li>{{ icon('calendar') }} PM, calibration and safety tracked on time</li>
+      <li>{{ icon('scan') }} Scan a label to see status or report a fault</li>
+      <li>{{ icon('shield') }} Full audit trail for NABH, JCI and ISO</li>
+    </ul>
+  </div>
+  <p class="fine">&copy; 2026 Choithram Hospital &amp; Research Centre · Asset Management Portal v{{ app_version }}</p>
+</section>
+
+<section class="auth-main">
+  <div class="auth-card">
+    <img class="mark" src="{{ url_for('static', filename='img/logo-mark.png') }}" alt="">
+    <h1>Welcome back</h1>
+    <p class="lead">Sign in to the Asset Management Portal.</p>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}<div class="flash {{ cat if cat != 'message' else 'info' }}" role="alert">{{ icon('alert' if cat in ('error', 'warning') else 'info') }}<span>{{ msg }}</span></div>{% endfor %}
+    {% endwith %}
+    {% if no_users %}<div class="notice">No accounts yet. On the server run: <span class="mono">flask --app wsgi create-admin</span></div>{% endif %}
+    <form method="post" action="{{ url_for('auth.login') }}">
+      {{ csrf() }}
+      <input type="hidden" name="next" value="{{ next }}">
+      <label>Username<input name="username" autocomplete="username" required autofocus></label>
+      <label>Password<input name="password" id="pw" type="password" autocomplete="current-password" required></label>
+      <label class="check"><input type="checkbox" data-show-password="#pw"> Show password</label>
+      <button type="submit">Sign in {{ icon('arrow') }}</button>
+    </form>
+    <p class="small muted">Use your own account. Shared logins are not allowed. After 5 wrong passwords the account locks for 15 minutes.</p>
+  </div>
+  <p class="auth-legal">For authorised hospital use only. Designed to support NABH, JCI, ISO and DPDP Act, 2023 record keeping; not a certification of compliance.</p>
+</section>
+{% endblock %}

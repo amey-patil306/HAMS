@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, field_error %}
+{% set title = ("Edit " ~ asset.tag) if asset else "Register asset" %}
+{% block content %}
+{% if errors.get('__all__') %}<div class="flash error">{{ errors['__all__'] }}</div>{% elif errors %}<div class="flash error">Please correct the highlighted fields.</div>{% endif %}
+<form method="post">
+  {{ csrf() }}
+  {% if asset %}<input type="hidden" name="version" value="{{ asset.version }}">{% endif %}
+  {% if warnings %}
+  <div class="notice">
+    {% for w in warnings %}<p>⚠ {{ w }}</p>{% endfor %}
+    <label class="check"><input type="checkbox" name="confirm_warnings" value="1" required> I have checked this and want to save anyway</label>
+  </div>
+  {% endif %}
+  {% for section, fields in sections %}
+    {% set shown = [] %}
+    {% for f in fields if f in editable and f not in hidden %}{% set _ = shown.append(f) %}{% endfor %}
+    {% if shown %}
+    <fieldset>
+      <legend>{{ section }}</legend>
+      <div class="grid">
+      {% for f in shown %}
+        {% set raw = data.get(f) if f in data else (asset[f] if asset else '') %}
+        {% set v = '' if raw is none else (raw.isoformat() if f in date_fields and raw and raw.isoformat is defined else raw) %}
+        <label class="{{ 'has-error' if errors.get(f) }} {{ 'span-all' if f in textarea }}">{{ labels[f] }}{% if f in ('name', 'category_id') %} <span class="req">*</span>{% endif %}
+          {% if f in fk %}
+            <select name="{{ f }}" {{ 'required' if f == 'category_id' }}>
+              <option value="">— Select —</option>
+              {% for val, text in opts[f] %}<option value="{{ val }}" {{ 'selected' if val|string == v|string }}>{{ text }}</option>{% endfor %}
+            </select>
+          {% elif f == 'criticality' %}
+            <select name="criticality"><option value="">— Default for category —</option>{% for c in criticalities %}<option {{ 'selected' if v == c }}>{{ c }}</option>{% endfor %}</select>
+          {% elif f in textarea %}
+            <textarea name="{{ f }}" maxlength="4000">{{ v }}</textarea>
+          {% elif f in date_fields %}
+            <input type="date" name="{{ f }}" value="{{ v }}">
+          {% elif f == 'cost' %}
+            <input name="cost" inputmode="decimal" value="{{ v }}" placeholder="e.g. 85000.00">
+          {% elif f == 'useful_life_years' %}
+            <input name="{{ f }}" type="number" min="1" max="100" value="{{ v }}">
+          {% elif f == 'tag' %}
+            <input name="tag" value="{{ v }}" maxlength="60" {{ 'required' if asset }} placeholder="{{ 'Blank = automatic' if not asset }}" autocomplete="off">
+          {% else %}
+            <input name="{{ f }}" value="{{ v }}" maxlength="200" {{ 'required' if f == 'name' }}>
+          {% endif %}
+          {{ field_error(errors, f) }}
+        </label>
+      {% endfor %}
+      </div>
+      {% if section == 'Placement and custody' and not asset %}<p class="help">Leave department and location blank to keep the asset In store. A store location also means In store.</p>{% endif %}
+    </fieldset>
+    {% endif %}
+  {% endfor %}
+  <div class="btn-row">
+    <button type="submit">{{ 'Save changes' if asset else 'Register asset' }}</button>
+    {% if not asset and can(P.LABELS_PRINT) %}<label class="check"><input type="checkbox" name="print_label" value="1" checked> Print label after saving</label>{% endif %}
+    <a class="btn secondary" href="{{ url_for('assets.detail', asset_id=asset.id) if asset else url_for('assets.index') }}">Cancel</a>
+  </div>
+  <p class="help">Never enter passwords or BitLocker recovery keys in any field.</p>
+</form>
+{% endblock %}

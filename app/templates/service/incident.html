@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, status_pill %}
+{% set title = inc.kind_label ~ " " ~ inc.number %}
+{% block content %}
+{% if inc.status == 'open' and pending %}<div class="alarm">{{ pending|length }} affected unit(s) still need a final action.</div>{% endif %}
+<div class="two-col"><div>
+  <div class="box tight"><table class="kv compact">
+    <tr><th>Title</th><td>{{ inc.title }}</td></tr>
+    <tr><th>Severity</th><td><span class="pill sev-{{ inc.severity }}">{{ inc.severity|capitalize }}</span></td></tr>
+    {% if inc.reference %}<tr><th>Reference</th><td>{{ inc.reference }}</td></tr>{% endif %}
+    <tr><th>Date</th><td>{{ inc.occurred_on|d }}</td></tr>
+    <tr><th>Description</th><td>{{ inc.description }}</td></tr>
+    {% if inc.make or inc.model %}<tr><th>Selection</th><td>{{ inc.make.name if inc.make }} {{ inc.model.name if inc.model }}{% if inc.serial_from or inc.serial_to %} · serials {{ inc.serial_from or '…' }} to {{ inc.serial_to or '…' }}{% endif %}</td></tr>{% endif %}
+    <tr><th>Reported by</th><td>{{ inc.reported_by.full_name if inc.reported_by }} on {{ inc.created_at|dt }}</td></tr>
+    <tr><th>Status</th><td>{{ inc.status|capitalize }}{% if inc.closed_at %} · closed {{ inc.closed_at|dt }}, approved by {{ inc.closure_approved_by.full_name }}{% endif %}</td></tr>
+    {% if inc.root_cause %}<tr><th>Root cause</th><td>{{ inc.root_cause }}</td></tr>{% endif %}
+    {% if inc.corrective_action %}<tr><th>Corrective action</th><td>{{ inc.corrective_action }}</td></tr>{% endif %}
+  </table></div>
+  <div class="box"><h3>Affected units ({{ units|length }})</h3><div class="table-wrap"><table class="compact">
+    <tr><th>Tag</th><th>Asset</th><th>Department</th><th>Status</th><th>Action</th>{% if inc.status == 'open' and can(P.INCIDENT_MANAGE) %}<th>Record action</th>{% endif %}</tr>
+    {% for u in units %}
+    <tr><td><a href="{{ url_for('assets.detail', asset_id=u.asset.id) }}">{{ u.asset.tag }}</a></td><td>{{ u.asset.name }}<div class="small muted">S/N {{ u.asset.serial_no or '' }}</div></td>
+      <td>{{ u.asset.department.name if u.asset.department }}</td><td>{{ status_pill(u.asset.status) }}</td>
+      <td>{% if u.action %}<span class="pill {{ 'ok' if u.action in final else 'change' }}">{{ actions[u.action] }}</span><div class="small muted">{{ u.action_note or '' }}{% if u.action_by %} — {{ u.action_by.full_name }}{% endif %}</div>{% else %}<span class="pill reject">Pending</span>{% endif %}</td>
+      {% if inc.status == 'open' and can(P.INCIDENT_MANAGE) %}<td>{% if u.action not in final %}
+        <form method="post" class="inline">{{ csrf() }}<input type="hidden" name="action" value="unit"><input type="hidden" name="unit_id" value="{{ u.id }}">
+          <select name="unit_action">{% for k, v in actions.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+          <input name="note" placeholder="What was done" class="small"><button class="small" type="submit">Save</button></form>{% endif %}</td>{% endif %}
+    </tr>{% else %}<tr><td colspan="6" class="muted">No units linked.</td></tr>{% endfor %}
+  </table></div></div>
+</div><div class="actions-panel">
+  {% if inc.status == 'open' and can(P.INCIDENT_MANAGE) %}
+  <details><summary>Add affected units</summary><div><form method="post">{{ csrf() }}<input type="hidden" name="action" value="add">
+    <label>Asset tags<textarea name="asset_tags" rows="3" required></textarea></label>
+    <label class="check"><input type="checkbox" name="out_of_service" value="1" checked> Mark out of service</label>
+    <div class="btn-row"><button type="submit">Add</button></div></form></div></details>
+  <details open><summary>Close (second person approves)</summary><div><form method="post">{{ csrf() }}<input type="hidden" name="action" value="close">
+    <label>Root cause{% if inc.kind == 'recall' %} (optional for recalls){% endif %}<textarea name="root_cause" rows="2">{{ inc.root_cause or '' }}</textarea></label>
+    <label>Corrective action<textarea name="corrective_action" rows="2" required></textarea></label>
+    <div class="btn-row"><button type="submit" {{ 'disabled' if pending }}>Approve closure</button></div>
+    <p class="help">Every unit needs a final action, and the approver must be different from {{ inc.reported_by.full_name if inc.reported_by else 'the reporter' }}.</p>
+  </form></div></details>
+  {% endif %}
+  {% set att_entity_type = 'incident' %}{% set att_entity_id = inc.id %}{% set att_default_kind = 'report' %}
+  {% include "_attachments.html" %}
+</div></div>
+{% endblock %}

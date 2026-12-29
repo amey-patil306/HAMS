@@ -1,0 +1,40 @@
+{% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro pager(page) %}
+<div class="pager">
+  <span class="muted">{% if page.total %}Showing {{ page.first_index }}–{{ page.last_index }} of {{ page.total }}{% else %}No records{% endif %}</span>
+  {% if page.pages > 1 %}
+  <span class="links">
+    {% if page.page > 1 %}<a href="{{ page.url(1) }}">« First</a> <a href="{{ page.url(page.page - 1) }}">‹ Prev</a>{% endif %}
+    {% for p in range([1, page.page - 2]|max, [page.pages, page.page + 2]|min + 1) %}
+      {% if p == page.page %}<span class="current">{{ p }}</span>{% else %}<a href="{{ page.url(p) }}">{{ p }}</a>{% endif %}
+    {% endfor %}
+    {% if page.page < page.pages %}<a href="{{ page.url(page.page + 1) }}">Next ›</a> <a href="{{ page.url(page.pages) }}">Last »</a>{% endif %}
+  </span>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro status_pill(status) %}<span class="pill {{ status }}">{{ AssetStatus(status).label }}</span>{% endmacro %}
+
+{% macro sort_th(label, key, sort_url, args) %}
+{% set cur = args.get('sort', 'tag') %}
+<th><a href="{{ sort_url(key) }}">{{ label }}{% if cur == key %} ▲{% elif cur == '-' ~ key %} ▼{% endif %}</a></th>
+{% endmacro %}
+
+{% macro field_error(errors, name) %}{% if errors.get(name) %}<div class="field-error">{{ errors[name] }}</div>{% endif %}{% endmacro %}
+
+{% macro select(name, options, selected, blank='— Select —', required=False) %}
+<select name="{{ name }}" {{ 'required' if required }}>
+  {% if blank is not none %}<option value="">{{ blank }}</option>{% endif %}
+  {% for val, text in options %}<option value="{{ val }}" {{ 'selected' if val|string == selected|string }}>{{ text }}</option>{% endfor %}
+</select>
+{% endmacro %}
+
+{% macro tabs(items, current, endpoint) %}
+<div class="tabs">{% for key, label in items %}<a href="{{ url_for(endpoint, show=key, **kwargs) }}" class="{{ 'active' if key == current }}">{{ label }}</a>{% endfor %}</div>
+{% endmacro %}
+
+{% macro prio(p) %}<span class="pill prio-{{ p }}">{{ p|capitalize }}</span>{% endmacro %}
+
+{% macro icon(name, cls='') %}<svg class="ico {{ cls }}" aria-hidden="true"><use href="#i-{{ name }}"></use></svg>{% endmacro %}

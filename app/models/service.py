@@ -1,0 +1,250 @@
+"""Phase 2: breakdown tickets (FR-12), PM / calibration / safety plans and work orders (FR-13),
+AMC / CMC contracts (FR-14), incidents and recalls (FR-15)."""
+from __future__ import annotations
+
+from datetime import date, datetime
+from decimal import Decimal
+
+from sqlalchemy import JSON, Boolean, Column, Date, ForeignKey, Index, Integer, Numeric, String, Table, Text
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from ..extensions import db
+from .enums import IncidentKind, PlanType, Priority, TicketStatus
+from .mixins import TimestampMixin, UTCDateTime, utcnow
+
+
+class Ticket(TimestampMixin, db.Model):
+    __tablename__ = "ticket"
+    __audit__ = True
+    __audit_exclude__ = {"updated_at"}
+    __audit_label__ = "number"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    number: Mapped[str] = mapped_column(String(20), nullable=False, unique=True)
+    asset_id: Mapped[int] = mapped_column(ForeignKey("asset.id"), nullable=False, index=True)
+    problem: Mapped[str] = mapped_column(Text, nullable=False)
+    priority: Mapped[str] = mapped_column(String(10), nullable=False, default=Priority.MEDIUM.value)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default=TicketStatus.OPEN.value, index=True)
+    source: Mapped[str] = mapped_column(String(20), nullable=False, default="manual")  # scan / manual / pm_fail / recall
+    reported_by_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    assigned_to_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    vendor: Mapped[str | None] = mapped_column(String(200))
+    opened_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow)
+    assigned_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    waiting_since: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    resolved_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    work_done: Mapped[str | None] = mapped_column(Text)
+    parts: Mapped[str | None] = mapped_column(Text)
+    cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    reporter_confirmed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    work_order_id: Mapped[int | None] = mapped_column(ForeignKey("work_order.id"))
+    incident_id: Mapped[int | None] = mapped_column(ForeignKey("incident.id"))
+
+    asset = relationship("Asset")
+    reported_by = relationship("User", foreign_keys=[reported_by_id])
+    assigned_to = relationship("User", foreign_keys=[assigned_to_id])
+
+    @property
+    def status_enum(self) -> TicketStatus:
+        return TicketStatus(self.status)
+
+    @property
+    def priority_label(self) -> str:
+        return Priority(self.priority).label
+
+    @property
+    def response_minutes(self) -> int | None:
+        """Time from report until an engineer started (or was assigned)."""
+        t = self.started_at or self.assigned_at
+        return int((t - self.opened_at).total_seconds() // 60) if t else None
+
+    @property
+    def repair_minutes(self) -> int | None:
+        if not self.resolved_at:
+            return None
+        start = self.started_at or self.opened_at
+        return int((self.resolved_at - start).total_seconds() // 60)
+
+    @property
+    def downtime_minutes(self) -> int | None:
+        """Asset unavailable from report until resolved (still running if open)."""
+        end = self.resolved_at or utcnow()
+        return int((end - self.opened_at).total_seconds() // 60)
+
+
+class MaintenancePlan(TimestampMixin, db.Model):
+    """A plan for one asset, or for every asset of a model (FR-13)."""
+    __tablename__ = "maintenance_plan"
+    __audit__ = True
+    __audit_exclude__ = {"updated_at"}
+    __audit_label__ = "name"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    plan_type: Mapped[str] = mapped_column(String(20), nullable=False, default=PlanType.PM.value)
+    asset_id: Mapped[int | None] = mapped_column(ForeignKey("asset.id"))
+    model_id: Mapped[int | None] = mapped_column(ForeignKey("asset_model.id"))
+    frequency_value: Mapped[int] = mapped_column(Integer, nullable=False)
+    frequency_unit: Mapped[str] = mapped_column(String(10), nullable=False, default="months")  # days / months
+    checklist: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    team: Mapped[str] = mapped_column(String(30), nullable=False, default="biomedical")  # biomedical / it / vendor
+    agency: Mapped[str | None] = mapped_column(String(200))
+    start_date: Mapped[date] = mapped_column(Date, nullable=False)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+    asset = relationship("Asset")
+    model = relationship("AssetModel")
+
+    @property
+    def type_label(self) -> str:
+        return PlanType(self.plan_type).label
+
+    @property
+    def frequency_label(self) -> str:
+        return f"every {self.frequency_value} {self.frequency_unit}"
+
+
+class WorkOrder(TimestampMixin, db.Model):
+    __tablename__ = "work_order"
+    __audit__ = True
+    __audit_exclude__ = {"updated_at"}
+    __audit_label__ = "number"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    number: Mapped[str] = mapped_column(String(20), nullable=False, unique=True)
+    plan_id: Mapped[int] = mapped_column(ForeignKey("maintenance_plan.id"), nullable=False)
+    asset_id: Mapped[int] = mapped_column(ForeignKey("asset.id"), nullable=False, index=True)
+    plan_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    due_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="open", index=True)  # open/done/cancelled
+    completed_on: Mapped[date | None] = mapped_column(Date)
+    completed_by_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    engineer_name: Mapped[str | None] = mapped_column(String(120))
+    results: Mapped[dict | None] = mapped_column(JSON)   # {"checklist item": "pass" | "fail" | "na"}
+    outcome: Mapped[str | None] = mapped_column(String(10))  # pass / fail
+    certificate_no: Mapped[str | None] = mapped_column(String(100))
+    notes: Mapped[str | None] = mapped_column(Text)
+    next_due: Mapped[date | None] = mapped_column(Date)
+
+    plan = relationship("MaintenancePlan")
+    asset = relationship("Asset")
+    completed_by = relationship("User")
+    __table_args__ = (Index("ix_work_order_plan_asset", "plan_id", "asset_id"),)
+
+    @property
+    def type_label(self) -> str:
+        return PlanType(self.plan_type).label
+
+    @property
+    def done_on_time(self) -> bool | None:
+        if self.status != "done" or not self.completed_on:
+            return None
+        return self.completed_on <= self.due_date
+
+
+contract_assets = Table(
+    "contract_asset", db.metadata,
+    Column("contract_id", ForeignKey("contract.id", ondelete="CASCADE"), primary_key=True),
+    Column("asset_id", ForeignKey("asset.id"), primary_key=True),
+)
+
+
+class Contract(TimestampMixin, db.Model):
+    __tablename__ = "contract"
+    __audit__ = True
+    __audit_exclude__ = {"updated_at"}
+    __audit_label__ = "number"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    number: Mapped[str] = mapped_column(String(60), nullable=False, unique=True)
+    contract_type: Mapped[str] = mapped_column(String(10), nullable=False, default="AMC")  # AMC / CMC
+    supplier_id: Mapped[int] = mapped_column(ForeignKey("supplier.id"), nullable=False)
+    start_date: Mapped[date] = mapped_column(Date, nullable=False)
+    end_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
+    value: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    visits_per_year: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    response_hours: Mapped[int | None] = mapped_column(Integer)
+    notes: Mapped[str | None] = mapped_column(Text)
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+
+    supplier = relationship("Supplier")
+    assets = relationship("Asset", secondary=contract_assets, lazy="selectin", order_by="Asset.tag")
+    visits = relationship("ContractVisit", order_by="ContractVisit.visit_date.desc()", cascade="all, delete-orphan")
+
+
+class ContractVisit(db.Model):
+    __tablename__ = "contract_visit"
+    __audit__ = True
+    id: Mapped[int] = mapped_column(primary_key=True)
+    contract_id: Mapped[int] = mapped_column(ForeignKey("contract.id", ondelete="CASCADE"), nullable=False, index=True)
+    visit_date: Mapped[date] = mapped_column(Date, nullable=False)
+    engineer: Mapped[str | None] = mapped_column(String(120))
+    notes: Mapped[str | None] = mapped_column(Text)
+    recorded_by_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+
+
+class Incident(TimestampMixin, db.Model):
+    __tablename__ = "incident"
+    __audit__ = True
+    __audit_exclude__ = {"updated_at"}
+    __audit_label__ = "number"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    number: Mapped[str] = mapped_column(String(20), nullable=False, unique=True)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False, default=IncidentKind.FAULT.value)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    reference: Mapped[str | None] = mapped_column(String(100))  # manufacturer recall no. / FSCA
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    severity: Mapped[str] = mapped_column(String(10), nullable=False, default=Priority.MEDIUM.value)
+    occurred_on: Mapped[date] = mapped_column(Date, nullable=False)
+    root_cause: Mapped[str | None] = mapped_column(Text)
+    corrective_action: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="open", index=True)  # open / closed
+    make_id: Mapped[int | None] = mapped_column(ForeignKey("make.id"))
+    model_id: Mapped[int | None] = mapped_column(ForeignKey("asset_model.id"))
+    serial_from: Mapped[str | None] = mapped_column(String(100))
+    serial_to: Mapped[str | None] = mapped_column(String(100))
+    reported_by_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    closure_approved_by_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+    make = relationship("Make")
+    model = relationship("AssetModel")
+    reported_by = relationship("User", foreign_keys=[reported_by_id])
+    closure_approved_by = relationship("User", foreign_keys=[closure_approved_by_id])
+    units = relationship("IncidentAsset", back_populates="incident", cascade="all, delete-orphan",
+                         order_by="IncidentAsset.id")
+
+    @property
+    def kind_label(self) -> str:
+        return IncidentKind(self.kind).label
+
+    @property
+    def pending_units(self) -> int:
+        return sum(1 for u in self.units if not u.action)
+
+
+class IncidentAsset(db.Model):
+    """One affected unit and what was done about it. A recall closes only when every
+    unit has an action (FR-15 AC)."""
+    __tablename__ = "incident_asset"
+    __audit__ = True
+    id: Mapped[int] = mapped_column(primary_key=True)
+    incident_id: Mapped[int] = mapped_column(ForeignKey("incident.id", ondelete="CASCADE"), nullable=False, index=True)
+    asset_id: Mapped[int] = mapped_column(ForeignKey("asset.id"), nullable=False, index=True)
+    action: Mapped[str | None] = mapped_column(String(30))  # inspected_ok / repaired / replaced / removed / out_of_service
+    action_note: Mapped[str | None] = mapped_column(Text)
+    action_by_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    action_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+    incident = relationship("Incident", back_populates="units")
+    asset = relationship("Asset")
+    action_by = relationship("User")
+    __table_args__ = (Index("uq_incident_asset", "incident_id", "asset_id", unique=True),)
+
+
+UNIT_ACTIONS = {"inspected_ok": "Inspected – not affected / OK", "repaired": "Corrected / repaired (field fix)",
+                "replaced": "Replaced by manufacturer", "removed": "Removed from use",
+                "out_of_service": "Marked out of service (pending fix)"}

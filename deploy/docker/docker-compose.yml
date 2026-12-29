@@ -1,0 +1,36 @@
+# Optional: docker compose --env-file ../../.env up -d   (from deploy/docker)
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: hams
+      POSTGRES_USER: hams
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hams"]
+      interval: 10s
+
+  app:
+    build: { context: ../.., dockerfile: deploy/docker/Dockerfile }
+    restart: unless-stopped
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      DATABASE_URL: postgresql+psycopg://hams:${POSTGRES_PASSWORD}@db:5432/hams
+      HAMS_SECRET_KEY: ${HAMS_SECRET_KEY:?set HAMS_SECRET_KEY}
+      HAMS_BACKUP_KEY: ${HAMS_BACKUP_KEY:-}
+      HAMS_BACKUP_DIR: /backups
+      HAMS_INSTANCE_DIR: /data
+      HAMS_PROXY_COUNT: "1"
+    volumes: [appdata:/data, ./backups:/backups]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [app]
+    ports: ["443:443", "80:80"]
+    command: caddy reverse-proxy --from assets.chrc.local --to app:8000 --internal-certs
+    volumes: [caddydata:/data]
+
+volumes: { pgdata: {}, appdata: {}, caddydata: {} }

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% set title = "Privacy notice" %}
+{% block content %}
+<div class="box">
+  <h2>What personal data this portal holds, and why</h2>
+  <p>The portal manages the hospital's physical assets. To do that it stores only:</p>
+  <ul>
+    <li>Your account: username, name, role, departments, optional work email and phone.</li>
+    <li>Names of people an asset is assigned to or held by (custodian, assigned user, received-by on a move).</li>
+    <li>An activity log: who did what, when, and from which device address — required for audits (NABH, JCI, ISO).</li>
+  </ul>
+  <p>It does <b>not</b> store patient data, passwords of other systems, or device recovery keys. Do not enter them anywhere.</p>
+  <p>Names are shown only to roles that need them. The activity log is visible only to the System Admin and Quality / Auditor.</p>
+  <h2>Retention</h2>
+  <pre class="small">{{ retention }}</pre>
+  <h2>Your rights</h2>
+  <p>To see, correct or erase your personal data, contact: <b>{{ contact }}</b>. Each request is recorded.
+    Records the law requires the hospital to keep (such as the audit log) are retained but access-restricted.</p>
+</div>
+{% if can(P.PRIVACY_MANAGE) %}<p><a class="btn" href="{{ url_for('privacy.requests_list') }}">Data requests register</a></p>{% endif %}
+{% endblock %}

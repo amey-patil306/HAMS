@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% set title = "Verification #" ~ v.id ~ " — " ~ v.scope_label %}
+{% block content %}
+<div class="stats">
+  <span class="stat">Found<b>{{ r.found|length }}</b></span>
+  <span class="stat {{ 'bad' if r.not_found }}">Not found<b>{{ r.not_found|length }}</b></span>
+  <span class="stat {{ 'warn' if r.elsewhere }}">Belongs elsewhere<b>{{ r.elsewhere|length }}</b></span>
+</div>
+{% if v.status == 'open' %}
+<div class="box scan-box"><form method="post">{{ csrf() }}
+  <label>Scan or type tag / serial<input name="code" data-verify-box autocomplete="off" required></label>
+  <div class="btn-row"><button type="submit">Record</button></div></form></div>
+{% else %}
+<div class="notice">Signed off by {{ v.signed_by.full_name }} on {{ v.signed_at|dt }}. Result frozen.{% if v.remarks %} Remarks: {{ v.remarks }}{% endif %}</div>
+{% endif %}
+<div class="result-cols">
+  {% for key, label in (('not_found', 'Not found'), ('elsewhere', 'Found here but belongs elsewhere'), ('found', 'Found')) %}
+  <div class="box tight"><h3>{{ label }} ({{ r[key]|length }})</h3>
+    <table class="compact">{% for a in r[key] %}<tr><td><a href="{{ url_for('assets.detail', asset_id=a.id) }}">{{ a.tag }}</a></td><td>{{ a.name }}{% if key == 'elsewhere' %}<div class="small muted">{{ a.department }}</div>{% endif %}</td><td class="small muted">{{ a.time }}</td></tr>{% else %}<tr><td class="muted">None</td></tr>{% endfor %}</table>
+  </div>{% endfor %}
+</div>
+{% if v.status == 'open' and can(P.VERIFY_SIGNOFF) %}
+<div class="box narrow"><h3>Sign off</h3><form method="post" data-confirm="Sign off and freeze this verification?">{{ csrf() }}<input type="hidden" name="action" value="signoff">
+  <label>Remarks<textarea name="remarks" rows="2"></textarea></label>
+  <div class="btn-row"><button type="submit">Sign off</button></div>
+  <p class="help">Not-found assets are not marked missing automatically; do that from each asset after a search.</p></form></div>
+{% endif %}
+<div class="btn-row"><a class="btn secondary" href="{{ url_for('control.report', key='verification') }}">Verification report</a></div>
+{% endblock %}

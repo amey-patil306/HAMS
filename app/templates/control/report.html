@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, select %}
+{% set title = r.title %}
+{% block content %}
+<form class="filters" method="get">
+  {% if r.uses_tag %}<input name="tag" value="{{ args.get('tag', '') }}" placeholder="Asset tag or serial" required>{% endif %}
+  {% if r.uses_dates %}<label>{{ r.date_label }} from <input type="date" name="from" value="{{ p.date_from.isoformat() if p.date_from }}"></label>
+    <label>to <input type="date" name="to" value="{{ p.date_to.isoformat() if p.date_to }}"></label>{% endif %}
+  {% if r.uses_fy %}<select name="fy">{% for y, l in fy_options %}<option value="{{ y }}" {{ 'selected' if p.fy == y or (not p.fy and loop.first) }}>{{ l }}</option>{% endfor %}</select>{% endif %}
+  {% if r.key not in ('history', 'audit') %}{{ select('department', departments, args.get('department', ''), blank='All departments') }}{% endif %}
+  <button type="submit">Show</button>
+  <a class="btn secondary" href="{{ url_for('control.report', key=r.key, format='xlsx', **args.to_dict()) }}">Excel</a>
+  <a class="btn secondary" href="{{ url_for('control.report', key=r.key, format='pdf', **args.to_dict()) }}">PDF</a>
+</form>
+{% if data.totals %}<div class="stats kpis">{% for k, v in data.totals %}<span class="stat">{{ k }}<b>{{ v }}</b></span>{% endfor %}</div>{% endif %}
+{% if r.key == 'depreciation' and can_close %}
+<form method="post" action="{{ url_for('control.close_fy') }}" class="btn-row" data-confirm="Close this financial year? Its figures will be frozen.">{{ csrf() }}
+  <input type="hidden" name="fy" value="{{ p.fy or fy_options[0][0] }}"><button type="submit" class="secondary small">Close this financial year</button></form>
+{% endif %}
+<div class="box"><div class="table-wrap"><table class="compact">
+  <tr>{% for c in data.columns %}<th>{{ c }}</th>{% endfor %}</tr>
+  {% for row in data.rows[:1000] %}<tr>{% for v in row %}<td>{{ cell(v) }}</td>{% endfor %}</tr>
+  {% else %}<tr><td colspan="{{ data.columns|length }}" class="muted">No records for these filters.</td></tr>{% endfor %}
+</table></div>
+{% if data.rows|length > 1000 %}<p class="help">Showing the first 1,000 of {{ data.rows|length }} rows. Download Excel for all.</p>{% endif %}
+{% if data.note %}<p class="help">{{ data.note }}</p>{% endif %}
+</div>
+{% endblock %}

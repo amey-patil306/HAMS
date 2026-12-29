@@ -1,0 +1,16 @@
+@page { size: 75mm 25mm; margin: 0; }
+body { margin: 0; font: 7pt Arial, sans-serif; color: #000; background: #fff; }
+.label { width: 75mm; height: 25mm; box-sizing: border-box; padding: 1mm 1.5mm; display: flex; gap: 1.5mm;
+         align-items: center; overflow: hidden; break-after: page; page-break-after: always; }
+.label .qr { width: 22mm; height: 22mm; flex: none; }
+.label .txt { flex: 1; min-width: 0; text-align: center; }
+.label .hosp { font-weight: bold; font-size: 7pt; white-space: nowrap; overflow: hidden; }
+.label .tag { font-weight: bold; font-size: 9pt; white-space: nowrap; overflow: hidden; font-family: Arial, sans-serif; }
+.label .code { width: 100%; height: 8mm; object-fit: fill; display: block; }
+.label .name { font-size: 6.5pt; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar { font: 14px "Segoe UI", sans-serif; padding: 10px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.bar button { background: #0d3b45; color: #fff; border: 0; padding: 8px 16px; border-radius: 6px; cursor: pointer; }
+.bar .warn { background: #fde8e7; color: #b3261e; padding: 6px 10px; border-radius: 6px; }
+.bar .hint { color: #666; }
+@media screen { .label { border: 1px dashed #888; margin: 8px; } }
+@media print { .bar { display: none; } }

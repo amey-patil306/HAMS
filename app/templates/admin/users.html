@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, pager %}
+{% set title = "Users" %}
+{% block content %}
+<form class="box tight" method="get" data-autosubmit>
+  <div class="row">
+    <label class="grow">Search<input name="q" value="{{ q }}"></label>
+    <label>Role<select name="role"><option value="">All</option>{% for r in roles %}<option value="{{ r.value }}" {{ 'selected' if role == r.value }}>{{ r.label }}</option>{% endfor %}</select></label>
+    <label>Show<select name="show"><option value="active" {{ 'selected' if show == 'active' }}>Active</option><option value="disabled" {{ 'selected' if show == 'disabled' }}>Disabled</option><option value="all" {{ 'selected' if show == 'all' }}>All</option></select></label>
+    <button type="submit">Search</button>
+    <span class="spacer"></span>
+    <a class="btn" href="{{ url_for('admin.user_edit') }}">+ Add user</a>
+  </div>
+</form>
+<div class="box">
+  <div class="table-wrap"><table>
+    <tr><th>Username</th><th>Name</th><th>Role</th><th>Departments</th><th>Last sign-in</th><th>State</th><th></th></tr>
+    {% for u in page.items %}
+    <tr>
+      <td>{{ u.username }}</td><td>{{ u.full_name }}</td><td>{{ u.role_label }}</td>
+      <td class="small">{{ u.departments|map(attribute='name')|join(', ') }}</td>
+      <td class="nowrap small">{{ u.last_login_at|dt }}</td>
+      <td>{% if not u.active %}<span class="pill unchanged">disabled</span>{% elif u.is_locked() %}<span class="pill reject">locked</span>{% elif u.must_change_password %}<span class="pill change">must change password</span>{% else %}<span class="pill add">active</span>{% endif %}</td>
+      <td class="nowrap">
+        <a class="btn small secondary" href="{{ url_for('admin.user_edit', user_id=u.id) }}">Edit</a>
+        <form class="inline" method="post" action="{{ url_for('admin.user_action', user_id=u.id, action='reset') }}" data-confirm="Reset the password of {{ u.username }}? Their open sessions will end.">{{ csrf() }}<button class="small secondary" type="submit">Reset password</button></form>
+        {% if u.is_locked() %}<form class="inline" method="post" action="{{ url_for('admin.user_action', user_id=u.id, action='unlock') }}">{{ csrf() }}<button class="small secondary" type="submit">Unlock</button></form>{% endif %}
+        {% if u.active %}
+        <form class="inline" method="post" action="{{ url_for('admin.user_action', user_id=u.id, action='disable') }}" data-confirm="Disable {{ u.username }}? They will be signed out at once.">{{ csrf() }}<button class="small danger" type="submit">Disable</button></form>
+        {% else %}
+        <form class="inline" method="post" action="{{ url_for('admin.user_action', user_id=u.id, action='enable') }}">{{ csrf() }}<button class="small secondary" type="submit">Enable</button></form>
+        {% endif %}
+      </td>
+    </tr>
+    {% else %}<tr><td colspan="7" class="muted">No users.</td></tr>{% endfor %}
+  </table></div>
+  {{ pager(page) }}
+</div>
+<p class="small muted">Users are disabled, never deleted, so history keeps their names. The last active System Admin cannot be disabled.</p>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% set title = "Reports" %}
+{% set meta = {
+  'register': ('box', 'Every asset with status, place, warranty and cost.'),
+  'history': ('clock', 'Life story of one asset: moves, status, tickets.'),
+  'pm': ('calendar', 'PM, calibration and safety work done on time vs due.'),
+  'breakdown': ('wrench', 'Tickets with response, repair and downtime.'),
+  'amc': ('file', 'Contracts, coverage, visits done and missed.'),
+  'incidents': ('alert', 'Incidents and recalls with unit actions.'),
+  'movement': ('transfer', 'Moves and transfers between departments.'),
+  'verification': ('check', 'Physical verification results by area.'),
+  'disposal': ('trash', 'Condemnation requests, approvals and disposals.'),
+  'depreciation': ('chart', 'SLM / WDV by financial year, with year close.'),
+  'audit': ('shield', 'Who changed what, when and from where.'),
+} %}
+{% block page_header %}<div class="page-head"><div><h1>Reports</h1><p>Filter by date and department, then view on screen or export.</p></div></div>{% endblock %}
+{% block content %}
+<div class="report-grid">
+  {% for r in reports %}{% set m = meta.get(r.key, ('chart', '')) %}
+  <a class="report-card" href="{{ url_for('control.report', key=r.key) }}">
+    <span class="ri">{{ icon(m[0]) }}</span>
+    <span><b>{{ r.title }}</b><span>{{ m[1] }}</span><span class="fmt"><i>VIEW</i><i>EXCEL</i><i>PDF</i></span></span>
+  </a>
+  {% endfor %}
+</div>
+<p class="help">Every report respects your access: you only see the departments and fields your role allows. Exports are recorded in the audit log.</p>
+{% endblock %}

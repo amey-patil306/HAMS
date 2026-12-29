@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, select %}
+{% set title = "Merge duplicate " ~ spec.title|lower %}
+{% block content %}
+<form method="post" class="box" data-confirm="Merge these entries? Every linked record will move to the kept entry. This cannot be undone from the portal.">
+  {{ csrf() }}
+  <p>Use this when the same {{ spec.singular }} was entered with two spellings. Every asset and record linked to the
+    duplicate moves to the entry you keep. The duplicate is kept as inactive, and its spelling is remembered so
+    future imports map to the kept entry automatically.</p>
+  <div class="grid wide">
+    <label>Duplicate to remove{{ select('source_id', options, source_id or '', required=True) }}</label>
+    <label>Entry to keep{{ select('target_id', options, '', required=True) }}</label>
+  </div>
+  <div class="btn-row"><button type="submit" class="danger">Merge</button><a class="btn secondary" href="{{ url_for('masters.index', kind=spec.kind) }}">Cancel</a></div>
+</form>
+{% endblock %}

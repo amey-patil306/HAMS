@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% set title = "Settings" %}
+{% block content %}
+<div class="btn-row noprint"><a class="btn small" href="{{ url_for('admin.settings_page') }}">Settings</a>
+  <a class="btn small secondary" href="{{ url_for('admin.backups') }}">Backups</a></div>
+<form method="post" class="box">
+  {{ csrf() }}
+  <div class="grid wide">
+  {% for d in defs %}
+    <label class="{{ 'span-all' if d.multiline }}">{{ d.label }}
+      {% if d.multiline %}<textarea name="{{ d.key }}" rows="6">{{ values[d.key] }}</textarea>
+      {% else %}<input name="{{ d.key }}" value="{{ values[d.key] }}">{% endif %}
+      {% if d.help %}<span class="help">{{ d.help }}</span>{% endif %}</label>
+  {% endfor %}
+  </div>
+  <div class="btn-row"><button type="submit">Save settings</button></div>
+</form>
+{% endblock %}

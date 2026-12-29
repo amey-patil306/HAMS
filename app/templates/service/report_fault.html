@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% set title = "Report a fault" %}
+{% block content %}
+<div class="box narrow">
+  <p><b>{{ asset.tag }}</b> — {{ asset.name }}<br><span class="muted small">{{ asset.department.name if asset.department }}{% if asset.location %} · {{ asset.location.name }}{% endif %}</span></p>
+  <form method="post" enctype="multipart/form-data">
+    {{ csrf() }}
+    {% if scanned %}<input type="hidden" name="scanned" value="1">{% endif %}
+    <label>What is wrong?<textarea name="problem" rows="3" required minlength="5" autofocus placeholder="e.g. Display blank, alarm keeps beeping"></textarea></label>
+    <label>How urgent?
+      <select name="priority">{% for p in priorities %}<option value="{{ p.value }}" {{ 'selected' if p.value == 'medium' }}>{{ p.label }}</option>{% endfor %}</select></label>
+    <label>Photo (optional)<input type="file" name="photo" accept="image/jpeg,image/png" capture="environment"></label>
+    <div class="btn-row"><button type="submit" class="danger">Report fault</button>
+      <a class="btn secondary" href="{{ url_for('assets.detail', asset_id=asset.id) }}">Cancel</a></div>
+    <p class="help">Critical = patient care stopped. The asset shows "Under maintenance" while the ticket is open.
+      If the equipment is unsafe, also ask Biomedical to mark it Out of service.</p>
+  </form>
+</div>
+{% endblock %}

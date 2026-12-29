@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}{{ title }}{% endblock %}
+{% block body_class %}{{ 'app' if current_user.is_authenticated else 'bare' }}{% endblock %}
+{% block header %}{% if current_user.is_authenticated %}{{ super() }}{% else %}<header class="brand"><img alt="Choithram Hospital &amp; Research Centre" src="{{ url_for('static', filename='img/logo-banner.png') }}"></header>{% endif %}{% endblock %}
+{% block page_header %}{% endblock %}
+{% block content %}
+<div class="error-card">
+  <div class="error-code">{{ code }}</div>
+  <h1>{{ title }}</h1>
+  <p class="muted">{{ message }}</p>
+  <p><a class="btn" href="{{ url_for('main.dashboard') }}">{{ icon('dashboard') }} Go to the dashboard</a></p>
+</div>
+{% endblock %}

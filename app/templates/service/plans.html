@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager %}
+{% set title = "Maintenance plans" %}
+{% block content %}
+<div class="btn-row"><a class="btn" href="{{ url_for('service.plan_edit') }}">New plan</a> <a class="btn secondary" href="{{ url_for('service.work_orders') }}">Work orders</a></div>
+<div class="box"><table class="compact">
+  <tr><th>Plan</th><th>Type</th><th>Applies to</th><th>Every</th><th>Checklist</th><th>Starts</th><th>Active</th></tr>
+  {% for p in page.items %}
+  <tr><td><a href="{{ url_for('service.plan_edit', plan_id=p.id) }}">{{ p.name }}</a></td><td>{{ p.type_label }}</td>
+    <td>{% if p.asset %}{{ p.asset.tag }}{% elif p.model %}All {{ p.model.full_name }}{% endif %}</td>
+    <td>{{ p.frequency_label }}</td><td>{{ (p.checklist or [])|length }} items</td><td>{{ p.start_date|d }}</td><td>{{ 'Yes' if p.active else 'No' }}</td></tr>
+  {% else %}<tr><td colspan="7" class="muted">No plans yet.</td></tr>{% endfor %}
+</table>{{ pager(page) }}</div>
+{% endblock %}

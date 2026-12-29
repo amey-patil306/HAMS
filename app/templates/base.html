@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0d3b45">
+<title>{% block title %}{{ title|default('Assets') }}{% endblock %} · Choithram Hospital - Assets</title>
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='img/logo-mark.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v={{ app_version }}">
+</head>
+{% from "_macros.html" import icon %}
+<body class="{% block body_class %}app{% endblock %}">
+{% include "_icons.html" %}
+{% block header %}
+{% set ep = request.endpoint or '' %}
+{% set groups = [
+  ('Overview', [
+    ('Dashboard', 'main.dashboard', 'dashboard', true, ep == 'main.dashboard'),
+    ('Scan a label', 'main.scan', 'scan', true, ep == 'main.scan'),
+    ('Alerts', 'control.alerts', 'bell', can(P.ALERTS_VIEW), ep == 'control.alerts'),
+  ]),
+  ('Assets', [
+    ('Asset register', 'assets.index', 'box', true, ep.startswith('assets.') and ep != 'assets.create'),
+    ('Register asset', 'assets.create', 'plus', can(P.ASSET_CREATE), ep == 'assets.create'),
+    ('Import', 'imports.index', 'upload', can(P.IMPORT_RUN), ep.startswith('imports.')),
+  ]),
+  ('Service', [
+    ('Breakdown tickets', 'service.tickets', 'wrench', can(P.SERVICE_VIEW) or can(P.TICKET_CREATE), ep.startswith('service.ticket') or ep == 'service.report_fault'),
+    ('PM & calibration', 'service.work_orders', 'calendar', can(P.SERVICE_VIEW) or can(P.PM_MANAGE), ep in ('service.work_orders', 'service.work_order', 'service.plans', 'service.plan_edit')),
+    ('AMC / CMC', 'service.contracts', 'file', can(P.CONTRACT_VIEW), ep.startswith('service.contract')),
+    ('Incidents & recalls', 'service.incidents', 'alert', can(P.SERVICE_VIEW), ep.startswith('service.incident')),
+  ]),
+  ('Control', [
+    ('Transfers & loans', 'control.transfers', 'transfer', can(P.TRANSFER_REQUEST) or can(P.TRANSFER_DECIDE), ep.startswith('control.transfer')),
+    ('Verification', 'control.verifications', 'check', can(P.VERIFY_RUN), ep.startswith('control.verification')),
+    ('Disposal', 'control.disposals', 'trash', can(P.DISPOSAL_REQUEST) or can(P.DISPOSAL_APPROVE), ep.startswith('control.disposal')),
+  ]),
+  ('Insights', [
+    ('Reports', 'control.reports_home', 'chart', can(P.REPORTS_VIEW), ep.startswith('control.report')),
+    ('Audit log', 'audit_log.index', 'shield', can(P.AUDIT_VIEW), ep.startswith('audit_log.')),
+  ]),
+  ('Administration', [
+    ('Masters', 'masters.home', 'list', can(P.MASTERS_MANAGE), ep.startswith('masters.')),
+    ('Users', 'admin.users', 'users', can(P.USERS_MANAGE), ep.startswith('admin.user')),
+    ('Settings', 'admin.settings_page', 'settings', can(P.SETTINGS_MANAGE), ep in ('admin.settings_page', 'admin.backups')),
+    ('Privacy', 'privacy.notice', 'lock', true, ep.startswith('privacy.')),
+  ]),
+] %}
+<aside class="sidebar" id="sidebar" aria-label="Main menu">
+  <a class="sidebar-brand" href="{{ url_for('main.dashboard') }}">
+    <img src="{{ url_for('static', filename='img/logo-mark.png') }}" alt="">
+    <span><b>Asset Portal</b><small>Choithram Hospital</small></span>
+  </a>
+  <nav class="side-nav">
+    {% for gname, items in groups %}
+      {% set visible = items|selectattr(3)|list %}
+      {% if visible %}
+      <div class="side-group">
+        <div class="side-label">{{ gname }}</div>
+        {% for label, endpoint, ico, show, active in visible %}
+        <a href="{{ url_for(endpoint) }}" class="side-link {{ 'active' if active }}"{% if active %} aria-current="page"{% endif %}>{{ icon(ico) }}<span>{{ label }}</span></a>
+        {% endfor %}
+      </div>
+      {% endif %}
+    {% endfor %}
+  </nav>
+  <div class="side-foot">v{{ app_version }} · Hospital LAN</div>
+</aside>
+<div class="scrim" data-nav-close></div>
+
+<header class="topbar">
+  <button type="button" class="icon-btn nav-toggle" data-nav-toggle aria-label="Open menu" aria-controls="sidebar">{{ icon('menu') }}</button>
+  <a class="topbar-logo" href="{{ url_for('main.dashboard') }}"><img alt="Choithram Hospital &amp; Research Centre" src="{{ url_for('static', filename='img/logo-banner.png') }}"></a>
+  <form class="global-search" action="{{ url_for('assets.index') }}" method="get" role="search">
+    {{ icon('search') }}
+    <input name="q" placeholder="Search tag, serial or name…" aria-label="Search assets" autocomplete="off" data-asset-search="{{ url_for('assets.search_json') }}" data-hotkey="/">
+    <kbd>/</kbd>
+  </form>
+  <div class="topbar-actions">
+    {% if can(P.ALERTS_VIEW) %}<a class="icon-btn" href="{{ url_for('control.alerts') }}" title="Alerts" aria-label="Alerts">{{ icon('bell') }}</a>{% endif %}
+    <details class="user-menu">
+      <summary>
+        <span class="avatar">{{ (current_user.full_name.split()|map('first')|join(''))[:2]|upper }}</span>
+        <span class="who"><b>{{ current_user.full_name }}</b><small>{{ current_user.role_label }}</small></span>
+        {{ icon('chevron', 'caret') }}
+      </summary>
+      <div class="menu">
+        <a href="{{ url_for('auth.change_password') }}">{{ icon('key') }} Change password</a>
+        <a href="{{ url_for('privacy.notice') }}">{{ icon('lock') }} Privacy notice</a>
+        <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="menu-item" type="submit">{{ icon('logout') }} Sign out</button></form>
+      </div>
+    </details>
+  </div>
+</header>
+{% endblock %}
+
+<main class="content">
+  {% block page_header %}{% if title %}<div class="page-head"><h1>{{ title }}</h1></div>{% endif %}{% endblock %}
+  {% block flashes %}{% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat, msg in messages %}<div class="flash {{ cat if cat != 'message' else 'info' }}" role="alert">{{ icon({'success': 'ok', 'error': 'alert', 'warning': 'alert'}.get(cat, 'info')) }}<span>{{ msg }}</span></div>{% endfor %}
+  {% endwith %}{% endblock %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="site">
+<div><b>&copy; 2026 Choithram Hospital &amp; Research Centre. All rights reserved.</b></div>
+<div><b>Standards:</b> Designed to support record keeping for NABH, JCI and ISO audits and DPDP Act, 2023 obligations. It is not a certification of compliance.</div>
+<div><b>Disclaimer:</b> For authorised hospital use only. Information depends on the data entered by users and must be verified before clinical, financial, legal or audit decisions.
+Depreciation figures are estimates. Unauthorised access, copying or sharing of data is prohibited.</div>
+<div class="small">Asset Management Portal v{{ app_version }}</div>
+</footer>
+<script src="{{ url_for('static', filename='js/app.js') }}?v={{ app_version }}"></script>
+</body>
+</html>

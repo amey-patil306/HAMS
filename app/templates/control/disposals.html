@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager, tabs, status_pill %}
+{% set title = "Condemnation and disposal" %}
+{% block content %}
+{{ tabs([('open', 'Open'), ('all', 'All')], show, 'control.disposals') }}
+<p class="help">To request condemnation, open the asset and choose <b>Request condemnation / disposal</b>.</p>
+<div class="box"><div class="table-wrap"><table class="compact">
+  <tr><th>Asset</th><th>Reason</th><th>Requested</th><th>Status</th>{% if can(P.FINANCE_VIEW) %}<th class="right">Book value</th>{% endif %}</tr>
+  {% for d in page.items %}
+  <tr><td><a href="{{ url_for('control.disposal', disposal_id=d.id) }}">{{ d.asset.tag }}</a><div class="small muted">{{ d.asset.name }}</div></td><td>{{ d.reason }}</td>
+    <td class="nowrap">{{ d.created_at|dt }}<div class="small muted">{{ d.requested_by.full_name }}</div></td>
+    <td>{{ d.status|capitalize }}{% if d.finance_required and d.status == 'requested' %} <span class="pill change">Finance approval</span>{% endif %}</td>
+    {% if can(P.FINANCE_VIEW) %}<td class="right">{{ d.book_value|money if d.book_value is not none }}</td>{% endif %}</tr>
+  {% else %}<tr><td colspan="5" class="muted">Nothing here.</td></tr>{% endfor %}
+</table></div>{{ pager(page) }}</div>
+{% endblock %}

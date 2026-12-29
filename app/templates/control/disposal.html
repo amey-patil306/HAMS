@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, status_pill %}
+{% set title = "Disposal — " ~ d.asset.tag %}
+{% block content %}
+<div class="two-col"><div>
+<div class="box tight"><table class="kv compact">
+  <tr><th>Asset</th><td><a href="{{ url_for('assets.detail', asset_id=d.asset.id) }}">{{ d.asset.tag }}</a> — {{ d.asset.name }} {{ status_pill(d.asset.status) }}</td></tr>
+  <tr><th>Reason</th><td>{{ d.reason }}</td></tr>
+  <tr><th>Engineer's assessment</th><td>{{ d.engineer_assessment }}</td></tr>
+  {% if can(P.FINANCE_VIEW) %}<tr><th>Book value at request</th><td>{{ d.book_value|money if d.book_value is not none else 'No cost recorded' }}{% if d.finance_required %} <span class="pill change">above {{ limit|money }} — Finance approves</span>{% endif %}</td></tr>{% endif %}
+  <tr><th>Requested</th><td>{{ d.requested_by.full_name }} on {{ d.created_at|dt }}</td></tr>
+  <tr><th>Status</th><td>{{ d.status|capitalize }}{% if d.approved_by %} — {{ d.approved_by.full_name }} {{ d.approved_at|dt }}{% if d.decision_note %}: {{ d.decision_note }}{% endif %}{% endif %}</td></tr>
+  {% if d.status == 'disposed' %}
+  <tr><th>Disposed</th><td>{{ methods[d.method] }} on {{ d.disposal_date|d }}{% if d.buyer %} to {{ d.buyer }}{% endif %} by {{ d.completed_by.full_name }}</td></tr>
+  {% if can(P.FINANCE_VIEW) %}<tr><th>Value realised</th><td>{{ d.value_realised|money }}</td></tr>{% endif %}
+  {% if d.data_wipe_confirmed %}<tr><th>Data wipe</th><td>Confirmed. {{ d.data_wipe_note or '' }}</td></tr>{% endif %}
+  {% endif %}
+</table></div>
+{% set att_entity_type = 'disposal' %}{% set att_entity_id = d.id %}{% set att_default_kind = 'certificate' %}
+{% include "_attachments.html" %}
+</div><div class="actions-panel">
+  {% if d.status == 'requested' and can(P.DISPOSAL_APPROVE) %}
+    {% if d.requested_by_id == current_user.id %}<p class="notice">You requested this; someone else must approve it.</p>
+    {% else %}
+    <details open><summary>Approve or reject</summary><div><form method="post">{{ csrf() }}
+      <label>Note<input name="note" maxlength="500"></label>
+      <div class="btn-row"><button type="submit" name="action" value="approve">Approve — condemn</button><button type="submit" name="action" value="reject" class="danger">Reject</button></div></form></div></details>
+    {% endif %}
+  {% endif %}
+  {% if d.status == 'approved' and can(P.DISPOSAL_COMPLETE) %}
+  <details open><summary>Record disposal</summary><div><form method="post">{{ csrf() }}<input type="hidden" name="action" value="complete">
+    <label>Method<select name="method">{% for k, v in methods.items() %}<option value="{{ k }}">{{ v|capitalize }}</option>{% endfor %}</select></label>
+    <label>Date<input type="date" name="disposal_date" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}"></label>
+    <label>Value realised (₹)<input name="value_realised" inputmode="decimal" value="0"></label>
+    <label>Buyer / recycler<input name="buyer" maxlength="200"></label>
+    {% if d.asset.category and d.asset.category.asset_class == 'it' %}
+    <label class="check"><input type="checkbox" name="data_wipe" value="1" required> All data wiped or the drive physically destroyed</label>
+    <label>How (tool / certificate no.)<input name="data_wipe_note" maxlength="300"></label>{% endif %}
+    <div class="btn-row"><button type="submit" class="danger">Mark disposed</button></div>
+    <p class="help">Upload the disposal certificate first (Documents box).</p></form></div></details>
+  {% endif %}
+</div></div>
+{% endblock %}

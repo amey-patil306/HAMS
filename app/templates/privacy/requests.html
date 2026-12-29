@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, pager %}
+{% set title = "Data requests register" %}
+{% block content %}
+<form method="post" action="{{ url_for('privacy.request_new') }}" class="box">
+  {{ csrf() }}
+  <h2>Record a new request</h2>
+  <div class="grid">
+    <label>Type<select name="request_type" required>{% for t in types %}<option value="{{ t.value }}">{{ {'access': 'See my data', 'correct': 'Correct my data', 'erase': 'Erase my data'}[t.value] }}</option>{% endfor %}</select></label>
+    <label>Requested by<input name="requester_name" required></label>
+    <label>Whose data (exact name as recorded)<input name="subject_name" required minlength="3"></label>
+    <label class="span-all">Details<textarea name="details"></textarea></label>
+  </div>
+  <div class="btn-row"><button type="submit">Record request</button></div>
+</form>
+<div class="box">
+  <div class="table-wrap"><table class="compact">
+    <tr><th>#</th><th>Received</th><th>Type</th><th>Requested by</th><th>Subject</th><th>Status</th><th>Closed</th><th></th></tr>
+    {% for r in page.items %}
+    <tr><td>{{ r.id }}</td><td class="nowrap">{{ r.created_at|dt }}</td><td>{{ r.request_type }}</td><td>{{ r.requester_name }}</td><td>{{ r.subject_name }}</td>
+      <td><span class="pill {{ 'change' if r.status == 'open' else ('add' if r.status == 'completed' else 'reject') }}">{{ r.status }}</span></td>
+      <td class="nowrap">{{ r.handled_at|dt }}</td><td><a href="{{ url_for('privacy.request_detail', req_id=r.id) }}">Open</a></td></tr>
+    {% else %}<tr><td colspan="8" class="muted">No requests recorded.</td></tr>{% endfor %}
+  </table></div>
+  {{ pager(page) }}
+</div>
+{% endblock %}

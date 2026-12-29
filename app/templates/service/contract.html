@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, status_pill %}
+{% set title = c.contract_type ~ " " ~ c.number %}
+{% block content %}
+{% if vs.days_left < 0 %}<div class="alarm">This contract EXPIRED on {{ c.end_date|d }}.</div>{% elif vs.days_left <= 90 %}<div class="notice">Ends in {{ vs.days_left }} days ({{ c.end_date|d }}). Plan the renewal.</div>{% endif %}
+{% if vs.missed %}<div class="notice">{{ vs.missed }} service visit(s) missed so far ({{ vs.done }} recorded, {{ vs.expected }} expected by today).</div>{% endif %}
+<div class="btn-row">{% if can(P.CONTRACT_MANAGE) %}<a class="btn secondary" href="{{ url_for('service.contract_edit', contract_id=c.id) }}">Edit</a>{% endif %}</div>
+<div class="two-col"><div>
+  <div class="box tight"><table class="kv compact">
+    <tr><th>Supplier</th><td>{{ c.supplier.name }}{% if c.supplier.phone %} · {{ c.supplier.phone }}{% endif %}</td></tr>
+    <tr><th>Period</th><td>{{ c.start_date|d }} – {{ c.end_date|d }}</td></tr>
+    <tr><th>Visits per year</th><td>{{ c.visits_per_year }}</td></tr>
+    {% if c.response_hours %}<tr><th>Response time</th><td>{{ c.response_hours }} hours</td></tr>{% endif %}
+    {% if can(P.FINANCE_VIEW) and c.value is not none %}<tr><th>Value</th><td>{{ c.value|money }}</td></tr>{% endif %}
+    {% if c.notes %}<tr><th>Notes</th><td>{{ c.notes }}</td></tr>{% endif %}
+  </table></div>
+  <div class="box tight"><h3>Assets covered ({{ assets|length }})</h3><table class="compact">
+    {% for a in assets %}<tr><td><a href="{{ url_for('assets.detail', asset_id=a.id) }}">{{ a.tag }}</a></td><td>{{ a.name }}</td><td>{{ a.department.name if a.department }}</td><td>{{ status_pill(a.status) }}</td></tr>{% endfor %}</table></div>
+  {% set att_entity_type = 'contract' %}{% set att_entity_id = c.id %}{% set att_default_kind = 'contract' %}
+  {% include "_attachments.html" %}
+</div><div>
+  <div class="box tight"><h3>Service visits</h3>
+    <ul class="timeline">{% for v in c.visits %}<li><b>{{ v.visit_date|d }}</b> {{ v.engineer or '' }}<div class="small muted">{{ v.notes or '' }}</div></li>{% else %}<li class="muted">No visits recorded.</li>{% endfor %}</ul>
+    {% if can(P.CONTRACT_MANAGE) %}
+    <form method="post">{{ csrf() }}
+      <label>Visit date<input type="date" name="visit_date" required></label>
+      <label>Engineer<input name="engineer" maxlength="120"></label>
+      <label>Notes<input name="notes" maxlength="500"></label>
+      <div class="btn-row"><button type="submit">Record visit</button></div></form>
+    {% endif %}
+  </div>
+</div></div>
+{% endblock %}

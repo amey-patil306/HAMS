@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager, tabs %}
+{% set title = "PM, calibration and electrical safety" %}
+{% block content %}
+{% if overdue %}<div class="alarm">{{ overdue }} work order(s) are OVERDUE.</div>{% endif %}
+<div class="btn-row">{% if can(P.PM_MANAGE) %}<a class="btn secondary" href="{{ url_for('service.plans') }}">Maintenance plans</a>{% endif %}
+  <a class="btn secondary" href="{{ url_for('control.report', key='pm') }}">Compliance report</a></div>
+{{ tabs([('open', 'Open'), ('overdue', 'Overdue'), ('done', 'Completed'), ('all', 'All')], show, 'service.work_orders') }}
+<form class="filters" method="get"><input type="hidden" name="show" value="{{ show }}">
+  <input name="q" value="{{ q }}" placeholder="WO number, tag, asset">
+  <select name="type"><option value="">All types</option>{% for t in types %}<option value="{{ t.value }}" {{ 'selected' if request.args.get('type') == t.value }}>{{ t.label }}</option>{% endfor %}</select>
+  <button type="submit">Filter</button></form>
+<div class="box"><div class="table-wrap"><table class="compact">
+  <tr><th>WO</th><th>Type</th><th>Asset</th><th>Criticality</th><th>Department</th><th>Due</th><th>Status</th><th>Certificate</th></tr>
+  {% for w in page.items %}
+  <tr><td><a href="{{ url_for('service.work_order', wo_id=w.id) }}">{{ w.number }}</a></td><td>{{ w.type_label }}</td>
+    <td><a href="{{ url_for('assets.detail', asset_id=w.asset.id) }}">{{ w.asset.tag }}</a><div class="small muted">{{ w.asset.name }}</div></td>
+    <td>{{ w.asset.criticality or '' }}</td><td>{{ w.asset.department.name if w.asset.department }}</td>
+    <td class="nowrap">{{ w.due_date|d }}</td>
+    <td>{% if w.status == 'done' %}<span class="pill {{ 'ok' if w.outcome == 'pass' else 'reject' }}">{{ w.outcome|upper }}</span> {{ w.completed_on|d }}{% if not w.done_on_time %} <span class="small muted">(late)</span>{% endif %}
+        {% elif w.due_date < today %}<span class="pill reject">OVERDUE {{ (today - w.due_date).days }}d</span>{% else %}Due in {{ (w.due_date - today).days }}d{% endif %}</td>
+    <td>{{ w.certificate_no or '' }}</td></tr>
+  {% else %}<tr><td colspan="8" class="muted">No work orders. Work orders are created automatically 30 days before they are due.</td></tr>{% endfor %}
+</table></div>{{ pager(page) }}</div>
+{% endblock %}

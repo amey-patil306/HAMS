@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, pager, select %}
+{% set title = "Physical verification" %}
+{% block content %}
+<div class="box narrow"><h3>Start a verification</h3>
+<form method="post">{{ csrf() }}
+  <div class="grid-2"><label>Department{{ select('department_id', departments, '', blank='— choose —') }}</label>
+  <label>…or a single location{{ select('location_id', locations, '', blank='— choose —') }}</label></div>
+  <div class="btn-row"><button type="submit">Start</button></div>
+  <p class="help">Walk the area and scan every label. Unscanned assets are listed as not found. The In-charge signs off and the result is frozen.</p>
+</form></div>
+<div class="box"><table class="compact">
+  <tr><th>#</th><th>Scope</th><th>Started</th><th>By</th><th>Scanned</th><th>Status</th></tr>
+  {% for v in page.items %}
+  <tr><td><a href="{{ url_for('control.verification', ver_id=v.id) }}">{{ v.id }}</a></td><td>{{ v.scope_label }}</td><td>{{ v.created_at|dt }}</td><td>{{ v.started_by.full_name }}</td>
+    <td>{{ v.scans|length }}</td><td>{% if v.status == 'signed_off' %}<span class="pill ok">Signed off</span> {{ v.signed_by.full_name }}{% else %}Open{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">None yet.</td></tr>{% endfor %}
+</table>{{ pager(page) }}</div>
+{% endblock %}

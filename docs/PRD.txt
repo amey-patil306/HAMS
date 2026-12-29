@@ -1,0 +1,133 @@
+PRD: Choithram Hospital Asset Management Portal
+Draft 1.0 · 26 December 2026 · Prepared with Claude for Choithram Hospital & Research Centre
+1. Summary and goals
+The portal is the hospital’s single register for every physical asset: medical equipment, IT, furniture, electrical items and vehicles. It records where each asset is, who holds it, whether it is safe to use, when it needs service, and what it is worth. It runs on the hospital LAN. Deployment is outside this document.
+A working prototype exists (one Python/Flask file with an SQLite database). This PRD defines what must be added or rebuilt before staff can rely on it for patient-care equipment and audits.
+Proposed success measures (to be confirmed by management):
+Measure	Target
+Active assets with tag, department and category	100%
+Assets physically verified each year	95% or more
+PM, calibration and safety checks done by due date (critical equipment)	100%
+Time to produce one asset’s full history	Under 1 minute
+Breakdown tickets with response and closure times recorded	100%
+Out of scope for version 1: purchasing and procurement approvals, spare-parts inventory, integration with HIS or accounting software, automatic RTLS hardware, and native mobile apps.
+2. Users and permissions
+The prototype has only Admin and User. Production needs roles that separate who records, who approves and who only reads.
+Role	Can do	Cannot do
+System Admin	Users, roles, masters, settings, backups	Change or delete audit records
+Store / Asset Manager	Register assets, import, transfer, start disposal	Approve own disposal request
+Biomedical Engineer	Tickets, PM, calibration, recalls for medical equipment	Financial data, users
+IT Engineer	The same, for IT assets across all departments	Financial data, users
+Department In-charge	See own department, accept transfers, report faults, verify stock	See other departments
+Floor Staff	Scan, see basic details, report a fault, update location	Edit the register
+Finance	Cost, depreciation, AMC values, disposal value	Edit technical records
+Quality / Auditor	Read everything, run reports, read audit log	Change any record
+3. Current state
+Based on a review of the current code.
+Area	What works today	Main limitation
+Login	Hashed passwords, CSRF token, 15-minute idle logout	No lockout; users cannot be disabled
+Asset register	Add, edit, CSV import, auto tag	No make, model, criticality or invoice fields
+Movement	Allocation and return with history	No receiver acceptance; wrong entries cannot be corrected
+Maintenance	Open/Closed entries	No assignment, response time or downtime
+PM and calibration	Next-due dates and 30-day list	No frequency, checklist or certificate file
+AMC, incidents, suppliers, disposal	Basic records	No approvals, documents or bulk recall
+Labels and scan	QR, Code 128, USB RFID reader input	Phone use needs a fixed address; login loses the scanned page
+Reports	Printable reports, depreciation, history	No filters, date range or Excel output
+Privacy	Notice and name erasure	Erasure covers only some fields
+4. Gap analysis
+P0 must be fixed before real use. P1 is needed for audit readiness. P2 improves efficiency.
+#	Gap	Effect	Priority
+G1	Runs on Flask’s development server over plain HTTP	Passwords can be read on the network; not built for many users	P0
+G2	No automatic backup or tested restore	One disk fault loses all records	P0
+G3	Audit log stores only the page and status, not old and new values	Cannot prove who changed what	P0
+G4	No account lockout, user disable or forced first password change	Weak access control	P0
+G5	Session key is new on every start	Everyone is logged out after a restart	P0
+G6	No search, filters or page limits with 1,000+ assets	Slow screens and very long dropdowns	P0
+G7	After login, the portal opens the Dashboard, not the scanned asset	Phone scanning is frustrating	P0
+G8	Imported data has many department spellings, repeated serials and missing cost and dates	Wrong counts; depreciation is empty for IT	P0
+G9	Any asset with a department counts as In use, including IT stock	Available count is wrong	P1
+G10	No ticket workflow or downtime	Cannot measure service performance	P1
+G11	PM next date is entered by hand	Checks can be forgotten	P1
+G12	No documents (invoice, certificate, contract)	Auditors need paper files separately	P1
+G13	A recall cannot be applied to all units of a model	Affected units can be missed	P1
+G14	A faulty or recalled asset is not blocked or flagged on scan	Unsafe equipment may be used	P0
+G15	Single file with no saved test suite or versioned database changes	Changes are risky to make	P1
+G16	Alerts show only on the Dashboard	Nobody is told proactively	P2
+5. Functional requirements
+Each requirement has a description and acceptance criteria (AC). It is done only when every AC passes.
+5.1 Access and accounts
+FR-01 Sign-in security (P0). Each person has a named account; shared logins are not allowed. After 5 wrong passwords the account locks for 15 minutes. New and reset passwords must be changed at first login. After sign-in, the user returns to the page they were trying to open, limited to pages inside the portal. AC: the sixth attempt is refused even with the right password; a scanned asset opens after login.
+FR-02 User lifecycle (P0). An Admin can create, edit, disable and reset users, and assign one role and one or more departments. Users are disabled, never deleted, so history keeps their name. The last active Admin cannot be disabled. AC: a disabled user’s open session ends on their next click.
+FR-03 Permissions (P0). The server checks role and department on every page, action, export and file download. Hiding a menu item is not enough. AC: typing a restricted address or another department’s asset number returns a refusal and writes an audit entry.
+5.2 Masters and asset register
+FR-04 Controlled masters (P0). Maintain departments, locations (building, floor, ward, room), categories, sub-categories, makes, models and suppliers as lists. Forms and imports pick from these lists. An Admin can merge duplicates, moving all linked records to the kept entry. AC: merging two spellings of a department leaves one, with the same total asset count.
+FR-05 Asset record (P0). Fields: unique tag, name, category, make, model, serial number, supplier, purchase order, invoice number and date, installation date, cost, funding source, warranty start and end, department, location, custodian, criticality (High, Medium, Low), useful life, RFID number and remarks. IT assets also hold computer name, configuration and assigned user. Medical equipment also holds a regulatory or licence number where one applies. AC: tags are unique ignoring case and are never reused; a repeated serial number for the same make and model shows a warning; required fields by category are enforced.
+FR-06 Status model (P0). Statuses are In store, Allocated/In use, Under maintenance, Out of service (unsafe), Condemned (awaiting disposal), Disposed and Missing. Status changes only through a recorded action. Each location is marked as store or in-use area. AC: returning an asset to IT stock shows it as In store; Disposed assets cannot be moved or serviced.
+FR-07 Search and lists (P0). Every list has search by tag, serial, name and user; filters for department, category, status and supplier; sorting; 50 rows per page; and export of the filtered result. Asset selectors search as the user types. AC: with 10,000 assets, a search returns within 2 seconds.
+FR-08 Attachments (P1). Attach invoices, warranty cards, manuals, certificates, contracts and photos (PDF, JPG, PNG, up to 10 MB). Files follow the asset’s permissions. AC: other file types are refused; a replaced file keeps its earlier version.
+5.3 Movement, verification and disposal
+FR-09 Transfer with acceptance (P1). The sender requests a transfer with reason and receiver. The asset shows In transit until the receiving In-charge accepts or rejects it. Loans (temporary) have a return date. Wrong entries are reversed by a new correcting entry, never deleted. AC: the department changes only on acceptance; overdue loans appear in alerts.
+FR-10 Physical verification (P1). Start an audit for a location, scan assets, and see Found, Not found and Found but belongs elsewhere. The In-charge signs off and the result is frozen. AC: the report lists all three groups with names and times.
+FR-11 Condemnation and disposal (P1). Request with reason and engineer’s assessment, then approval by a second person (Finance for values above a set limit), then disposal with method, date, certificate and value. IT assets require a data-wipe confirmation. AC: the requester cannot approve; disposal is blocked without the required documents.
+5.4 Maintenance and safety
+FR-12 Breakdown tickets (P0). Staff raise a ticket from a scan with problem, priority and optional photo. Stages: Open, Assigned, In progress, Waiting for spare or vendor, Resolved, Closed. The reporter confirms closure. The system stores each time stamp, work done, parts, cost and downtime. AC: response time, repair time and downtime are calculated; one asset shows Under maintenance while any ticket is active.
+FR-13 PM, calibration and safety plans (P0). A plan per model or asset sets type, frequency in days or months, checklist and responsible team. Work orders are created 30 days before the due date. Completion records checklist results, engineer, date, certificate and pass or fail, then sets the next date automatically. AC: overdue items are marked; a failed calibration sets the asset to Out of service and opens a ticket.
+FR-14 AMC and CMC (P1). Contract number, supplier, type, start, end, value, visits per year, response time, covered assets and file. Alerts at 90, 60 and 30 days. AC: one contract can cover many assets; missed visits are listed.
+FR-15 Incidents and recalls (P0). Record faults, safety incidents and manufacturer recalls with reference, severity, root cause, corrective action and closure approval. A recall can select every asset by make, model or serial range. Affected assets can be marked Out of service. AC: scanning an affected asset shows a clear red warning; the recall cannot close until every unit has an action.
+5.5 Labels, scanning, location and mobile
+FR-16 Labels (P0). Print 75 × 25 mm labels with hospital name, tag, QR and barcode, singly or by filter, and record reprints. The QR holds a stable LAN name, not an IP address, set in Settings. AC: a sample of labels scans first time on the chosen printer, scanner and phones.
+FR-17 Mobile web (P1). Scan, asset details, ticket, location, checklist and verification screens work on a phone browser without sideways scrolling. No separate app is needed. AC: a fault can be reported in under 60 seconds from scanning.
+FR-18 Location tracking (P2). Record last-seen location, person and time from each scan and keep the history. Automatic real-time tracking needs BLE or RFID reader hardware and is a later phase with its own budget and trial. AC: the asset page shows last seen and flags assets not seen for a set period.
+5.6 Alerts, finance, reports and data
+FR-19 Alerts (P1). An alert centre per role for warranty, AMC/CMC, PM, calibration, safety checks, open tickets and recalls, with acknowledge and escalation. Email or SMS is optional and depends on what the LAN allows. AC: an overdue critical item escalates to the department head after a set number of days.
+FR-20 Depreciation (P1). Method, useful life and residual value are set per category by Finance. Calculate by financial year (April to March): opening value, additions, depreciation, disposals, closing value and gain or loss. AC: Finance signs off a test set of 20 assets; a closed year does not change when settings change.
+FR-21 Reports (P1). Asset register, equipment history, PM and calibration compliance, breakdown and downtime, AMC, recalls, movement, verification, disposal, depreciation and audit log. All take date range and department filters and export to PDF and Excel, with hospital header, prepared by, time and page number. AC: report totals match the dashboard for the same filter.
+FR-22 Dashboard (P1). Counts by status, category and department; overdue work; open incidents; expiring cover. Each number opens its filtered list.
+FR-23 Import (P0). Download a template, upload, preview what will be added, changed or rejected, then confirm. Blank cells do not erase existing values unless the user chooses that. Unknown masters are mapped rather than created automatically. AC: an error file lists every bad row; each import is logged and can be traced to its records.
+FR-24 Audit trail (P0). Record sign-in, sign-out, failed attempts, every create and change with old and new values, approvals, exports, imports and label prints. No role can edit or delete entries through the portal. AC: any field change can be traced to person, time and device address.
+FR-25 Privacy (P0). Collect only needed personal data, show a notice, limit who sees names, name a data contact, set retention periods, and handle requests to see, correct or erase data with a record of each request. Erasure covers all personal fields, while legally required audit records are retained and access-restricted. Passwords and device recovery keys are never stored in asset fields or imports. AC: legal team approves the field list and retention table. Most DPDP obligations are expected to apply from about May 2027; legal must confirm the current position.
+6. Data model
+Entity	Holds	Links to
+User, Role	Identity, permissions, active flag	Departments
+Department, Location	Hierarchy, in-charge, store flag	Assets
+Make, Model, Category	Defaults for life, criticality, plans	Assets
+Asset	Fields in FR-05 and status	All records below
+Transfer, Verification	Movement and stock checks	Asset, User
+Ticket, Plan, Work order	Service work and checklists	Asset
+Contract	AMC/CMC terms	Many assets
+Incident, Recall	Safety records	One or many assets
+Disposal	Request, approval, outcome	Asset
+Attachment, Audit entry	Files and change history	Any record
+Dates are stored in one standard format, shown as DD-MM-YYYY, in India time. Money is stored in paise or as exact decimals, never as floating-point numbers. The database enforces unique and required values and links between records.
+7. Non-functional requirements
+Area	Requirement
+Security	HTTPS on the LAN; secure session cookies; secret key stored outside the code; input validation; upload size limits; security test before go-live
+Capacity	10,000 assets and 100 users at the same time; pages load within 2 seconds
+Availability	Available during all hospital hours; planned downtime announced; paper fallback for fault reporting
+Backup	Automatic daily backup to a second device, encrypted; restore tested every quarter; at most 24 hours of data loss and 4 hours to restore
+Technology	Keep Python and Flask; split into modules; use a production application server and PostgreSQL; versioned database migrations; libraries bundled so no internet is needed
+Quality	Automated tests for permissions, status rules, import and depreciation; separate test copy; error logging with friendly error pages
+Usability	English only; clear labels; works on current Chrome and Edge; keyboard and scanner friendly
+Standards	Footer and reports say the portal supports NABH, JCI, ISO and DPDP work; they must not claim certification
+8. Data clean-up before go-live
+The IT import produced 1,072 assets and many department names. Before production:
+1.  Agree the official department and location list, then map every imported name to it.
+2.  Resolve repeated serial numbers (NYNA040936, MBGA756994, 1SC7YR3).
+3.  Add the 11 printers that had no asset tag.
+4.  Collect purchase date, cost and warranty from Accounts and Store.
+5.  Remove test entries and verify each department physically by scanning.
+6.  Keep the original laptop sheet restricted, as it contains BitLocker recovery keys.
+Medical equipment data is collected in the same template and checked by Biomedical.
+9. Release plan and acceptance
+Phase	Content	Exit condition
+1. Safe foundation	FR-01 to 07, 23, 24, 25; backup and HTTPS	Security checks and restore test pass; data clean
+2. Service and safety	FR-12, 13, 15, 16	Biomedical pilot in ICU and one more area for 4 weeks
+3. Control and audit	FR-08 to 11, 14, 17, 19 to 22	Quality and Finance sign off reports
+4. Advanced	FR-18 and integrations	Separate business case
+Each phase needs user acceptance testing by the roles that use it, no open serious defects, a short user guide and training. Run the old registers in parallel for one month before retiring them.
+10. Risks and open questions
+Risk	Response
+Staff do not record movements	Scan-first screens, department verification, named owners
+Poor starting data	Clean-up gate before Phase 1 sign-off
+One person maintains the system	Documented code, tests and a second trained person
+Over-reliance on the portal for equipment safety	Physical safety tags remain in use

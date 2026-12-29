@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, pager %}
+{% set title = "Import #" ~ batch.id ~ " — " ~ batch.filename %}
+{% block content %}
+{% set c = batch.counts or {} %}
+<div class="stats">
+  <a class="stat" href="{{ url_for('imports.preview', batch_id=batch.id) }}">All rows<b>{{ c.get('add', 0) + c.get('change', 0) + c.get('unchanged', 0) + c.get('reject', 0) }}</b></a>
+  <a class="stat" href="{{ url_for('imports.preview', batch_id=batch.id, show='add') }}">Will be added<b>{{ c.get('add', 0) }}</b></a>
+  <a class="stat warn" href="{{ url_for('imports.preview', batch_id=batch.id, show='change') }}">Will be changed<b>{{ c.get('change', 0) }}</b></a>
+  <a class="stat" href="{{ url_for('imports.preview', batch_id=batch.id, show='unchanged') }}">Unchanged<b>{{ c.get('unchanged', 0) }}</b></a>
+  <a class="stat bad" href="{{ url_for('imports.preview', batch_id=batch.id, show='reject') }}">Rejected<b>{{ c.get('reject', 0) }}</b></a>
+</div>
+<p class="muted small">Uploaded by {{ batch.uploaded_by.full_name }} on {{ batch.created_at|dt }} · {{ 'Blank cells erase values' if batch.overwrite_blanks else 'Blank cells are ignored' }} · SHA-256 {{ batch.file_sha256[:16] }}…
+  {% if batch.status == 'committed' %} · <b>Confirmed {{ batch.committed_at|dt }}</b>{% elif batch.status == 'cancelled' %} · <b>Cancelled</b>{% endif %}</p>
+
+{% if unknown %}
+<form method="post" action="{{ url_for('imports.map_values', batch_id=batch.id) }}" class="box">
+  {{ csrf() }}
+  <h2>Map unknown names ({{ unknown|length }})</h2>
+  <p class="small">These names are not in the master lists. Choose the correct entry for each; the choice is remembered for future imports.
+    Leave blank to reject those rows. {% if may_create %}"Create new" adds the name to the master list as typed — use only for genuinely new entries.{% endif %}</p>
+  <div class="table-wrap"><table class="compact">
+    <tr><th>Column</th><th>Name in file</th><th class="right">Rows</th><th>Map to</th></tr>
+    {% for u in unknown %}
+    <tr><td>{{ u.column.replace('_', '-') }}</td><td><b>{{ u.value }}</b></td><td class="right">{{ u.lines|length }}</td>
+      <td><select name="map:{{ u.kind }}|{{ u.raw }}"><option value="">— Leave unmapped (reject rows) —</option>
+        {% if may_create %}<option value="new">+ Create new "{{ u.value }}"</option>{% endif %}
+        {% for val, text in targets.get(u.kind, []) %}<option value="{{ val }}">{{ text }}</option>{% endfor %}</select></td></tr>
+    {% endfor %}
+  </table></div>
+  <div class="btn-row"><button type="submit">Save mapping and re-check</button></div>
+</form>
+{% endif %}
+
+<div class="btn-row">
+  {% if batch.status == 'preview' %}
+  <form method="post" action="{{ url_for('imports.confirm', batch_id=batch.id) }}" class="inline"
+        data-confirm="Apply {{ c.get('add', 0) }} additions and {{ c.get('change', 0) }} changes to the register?">
+    {{ csrf() }}<button type="submit" {{ 'disabled' if not (c.get('add', 0) or c.get('change', 0)) }}>Confirm import</button></form>
+  <form method="post" action="{{ url_for('imports.cancel', batch_id=batch.id) }}" class="inline">{{ csrf() }}<button type="submit" class="secondary">Cancel import</button></form>
+  {% endif %}
+  {% if c.get('reject') %}<a class="btn secondary" href="{{ url_for('imports.errors', batch_id=batch.id) }}">Download error file ({{ c.get('reject') }} rows)</a>{% endif %}
+  <a class="btn secondary" href="{{ url_for('imports.index') }}">All imports</a>
+</div>
+
+<div class="box">
+  <div class="table-wrap"><table class="compact">
+    <tr><th>Line</th><th>Result</th><th>Tag</th><th>Name</th><th>Details</th></tr>
+    {% for r in page.items %}
+    <tr>
+      <td>{{ r.line_no }}</td>
+      <td><span class="pill {{ r.action }}">{{ r.action }}</span></td>
+      <td class="nowrap">{% if r.asset_id %}<a href="{{ url_for('assets.detail', asset_id=r.asset_id) }}">{{ r.raw.get('tag') or '(new)' }}</a>{% else %}{{ r.raw.get('tag') or '(automatic)' }}{% endif %}</td>
+      <td>{{ r.raw.get('name', '') }}</td>
+      <td class="diff">
+        {% for e in r.errors or [] %}<div class="field-error">✗ {{ e }}</div>{% endfor %}
+        {% for w in r.warnings or [] %}<div>⚠ {{ w }}</div>{% endfor %}
+        {% if r.action == 'change' %}{% for k, v in (r.changes or {}).items() %}<div><b>{{ labels.get(k, k) }}</b>: <del>{{ v[0] if v[0] is not none else '(blank)' }}</del> → <ins>{{ v[1] if v[1] is not none else '(blank)' }}</ins></div>{% endfor %}{% endif %}
+      </td>
+    </tr>
+    {% else %}<tr><td colspan="5" class="muted">No rows.</td></tr>{% endfor %}
+  </table></div>
+  {{ pager(page) }}
+</div>
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, select %}
+{% set title = "Edit plan" if plan else "New maintenance plan" %}
+{% block content %}
+<div class="box narrow"><form method="post">{{ csrf() }}
+  <label>Name<input name="name" required value="{{ request.form.name or (plan.name if plan) }}" placeholder="e.g. Ventilator quarterly PM"></label>
+  <label>Type<select name="plan_type">{% for t in types %}<option value="{{ t.value }}" {{ 'selected' if plan and plan.plan_type == t.value }}>{{ t.label }}</option>{% endfor %}</select></label>
+  <fieldset><legend>Applies to</legend>
+    <label class="check"><input type="radio" name="target" value="model" {{ 'checked' if not plan or plan.model_id }}> Every asset of a model</label>
+    <label>Model{{ select('model_id', models, plan.model_id if plan else '') }}</label>
+    <label class="check"><input type="radio" name="target" value="asset" {{ 'checked' if plan and plan.asset_id }}> One asset</label>
+    <label>Asset tag<input name="asset_tag" value="{{ plan.asset.tag if plan and plan.asset }}"></label>
+  </fieldset>
+  <div class="grid-2">
+    <label>Every<input name="frequency_value" type="number" min="1" required value="{{ plan.frequency_value if plan else 3 }}"></label>
+    <label>Unit<select name="frequency_unit"><option value="months" {{ 'selected' if not plan or plan.frequency_unit == 'months' }}>months</option><option value="days" {{ 'selected' if plan and plan.frequency_unit == 'days' }}>days</option></select></label>
+  </div>
+  <label>Checklist (one item per line)<textarea name="checklist" rows="6" required>{{ (plan.checklist or [])|join('\n') if plan }}</textarea></label>
+  <label>Team<select name="team"><option value="biomedical">Biomedical</option><option value="it" {{ 'selected' if plan and plan.team == 'it' }}>IT</option><option value="vendor" {{ 'selected' if plan and plan.team == 'vendor' }}>Vendor</option></select></label>
+  <label>Agency (calibration lab / vendor)<input name="agency" value="{{ plan.agency if plan and plan.agency }}"></label>
+  <label>First due date<input type="date" name="start_date" value="{{ (plan.start_date if plan else today).isoformat() }}"></label>
+  <label>Active<select name="active"><option value="1">Yes</option><option value="0" {{ 'selected' if plan and not plan.active }}>No</option></select></label>
+  <div class="btn-row"><button type="submit">Save</button> <a class="btn secondary" href="{{ url_for('service.plans') }}">Cancel</a></div>
+  <p class="help">Work orders are created 30 days before each due date. The next due date is counted from the day the work is actually done.</p>
+</form></div>
+{% endblock %}

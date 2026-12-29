@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, field_error %}
+{% set title = ("Edit user " ~ user.username) if user else "Add user" %}
+{% block content %}
+<form method="post" class="box">
+  {{ csrf() }}
+  {% set v = values if values else {} %}
+  <div class="grid wide">
+    <label class="{{ 'has-error' if errors.username }}">Username <span class="req">*</span>
+      {% if user %}<input value="{{ user.username }}" disabled>{% else %}<input name="username" value="{{ v.get('username', '') }}" required maxlength="64" autocomplete="off">{% endif %}
+      {{ field_error(errors, 'username') }}</label>
+    <label class="{{ 'has-error' if errors.full_name }}">Full name <span class="req">*</span>
+      <input name="full_name" value="{{ v.get('full_name', user.full_name if user else '') }}" required maxlength="120">{{ field_error(errors, 'full_name') }}</label>
+    <label class="{{ 'has-error' if errors.email }}">Email<input name="email" type="email" value="{{ v.get('email', user.email if user else '') or '' }}">{{ field_error(errors, 'email') }}</label>
+    <label>Phone / extension<input name="phone" value="{{ v.get('phone', user.phone if user else '') or '' }}"></label>
+    <label class="{{ 'has-error' if errors.role }}">Role <span class="req">*</span>
+      {% set cur_role = v.get('role', user.role if user else '') %}
+      <select name="role" required data-role-select data-dept-roles="{{ dept_roles|join(',') }}"><option value="">— Select —</option>
+        {% for r in roles %}<option value="{{ r.value }}" {{ 'selected' if cur_role == r.value }}>{{ r.label }}</option>{% endfor %}</select>
+      {{ field_error(errors, 'role') }}</label>
+    <label class="span-all {{ 'has-error' if errors.department_ids }}">Departments
+      {% set cur_depts = v.get('department_ids', user.department_ids if user else []) %}
+      <select name="department_ids" multiple>
+        {% for d in departments %}<option value="{{ d.id }}" {{ 'selected' if d.id in cur_depts }}>{{ d.name }}</option>{% endfor %}</select>
+      <span class="help" data-dept-hint>Department In-charge and Floor Staff see only the departments chosen here. Hold Ctrl to choose several.</span>
+      {{ field_error(errors, 'department_ids') }}</label>
+  </div>
+  {% if not user %}<p class="help">A one-time password is generated and shown once after saving. The person must change it at first sign-in.</p>{% endif %}
+  <div class="btn-row"><button type="submit">Save</button><a class="btn secondary" href="{{ url_for('admin.users') }}">Cancel</a></div>
+</form>
+{% endblock %}

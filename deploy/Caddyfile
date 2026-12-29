@@ -1,0 +1,29 @@
+# HTTPS reverse proxy for the LAN (G1, FR-16).
+# Use a stable LAN name (DNS record on the hospital DNS server, e.g. assets.chrc.local -> server IP).
+# "tls internal" makes Caddy its own certificate authority. Install Caddy's root certificate
+# (caddy trust / C:\ProgramData\Caddy\...\pki\authorities\local\root.crt) on every PC and phone
+# once, via Group Policy for Windows PCs. If IT already has an internal CA, use its certificate instead:
+#     tls C:\HAMS\certs\assets.crt C:\HAMS\certs\assets.key
+
+assets.chrc.local {
+	tls internal
+
+	encode gzip
+	request_body {
+		max_size 12MB
+	}
+	reverse_proxy 127.0.0.1:8000 {
+		header_up X-Forwarded-Proto https
+	}
+	log {
+		output file C:\HAMS\logs\caddy-access.log {
+			roll_size 10MiB
+			roll_keep 10
+		}
+	}
+}
+
+# Anyone typing http:// is sent to https://
+http://assets.chrc.local {
+	redir https://assets.chrc.local{uri} permanent
+}

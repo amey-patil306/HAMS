@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, status_pill %}
+{% set title = wo.type_label ~ " " ~ wo.number %}
+{% block content %}
+<div class="two-col"><div>
+<div class="box tight"><table class="kv compact">
+  <tr><th>Asset</th><td><a href="{{ url_for('assets.detail', asset_id=wo.asset.id) }}">{{ wo.asset.tag }}</a> — {{ wo.asset.name }} {{ status_pill(wo.asset.status) }}</td></tr>
+  <tr><th>Plan</th><td>{{ wo.plan.name }} · {{ wo.plan.frequency_label }}{% if wo.plan.agency %} · {{ wo.plan.agency }}{% endif %}</td></tr>
+  <tr><th>Due</th><td>{{ wo.due_date|d }}{% if wo.status == 'open' and wo.due_date < today %} <span class="pill reject">OVERDUE</span>{% endif %}</td></tr>
+  {% if wo.status == 'done' %}
+  <tr><th>Done</th><td>{{ wo.completed_on|d }} by {{ wo.engineer_name or (wo.completed_by.full_name if wo.completed_by) }} {% if not wo.done_on_time %}(late){% endif %}</td></tr>
+  <tr><th>Result</th><td><span class="pill {{ 'ok' if wo.outcome == 'pass' else 'reject' }}">{{ wo.outcome|upper }}</span></td></tr>
+  {% if wo.certificate_no %}<tr><th>Certificate</th><td>{{ wo.certificate_no }}</td></tr>{% endif %}
+  <tr><th>Next due</th><td>{{ wo.next_due|d }}</td></tr>
+  {% if wo.notes %}<tr><th>Notes</th><td>{{ wo.notes }}</td></tr>{% endif %}
+  {% endif %}
+</table></div>
+{% if wo.status == 'done' %}
+<div class="box tight"><h3>Checklist</h3><table class="compact">{% for item, r in (wo.results or {}).items() %}<tr><td>{{ item }}</td><td><span class="pill {{ 'ok' if r == 'pass' else ('reject' if r == 'fail' else '') }}">{{ r|upper }}</span></td></tr>{% endfor %}</table></div>
+{% endif %}
+{% set att_entity_type = 'work_order' %}{% set att_entity_id = wo.id %}{% set att_default_kind = 'certificate' %}
+{% include "_attachments.html" %}
+</div>
+<div>
+{% if wo.status == 'open' and can(P.PM_MANAGE) %}
+<div class="box"><h3>Record completion</h3>
+<form method="post" enctype="multipart/form-data">{{ csrf() }}
+  <table class="compact checklist">{% for item in wo.plan.checklist %}
+    <tr><td>{{ item }}</td><td class="nowrap">
+      <label><input type="radio" name="r{{ loop.index0 }}" value="pass" required> Pass</label>
+      <label><input type="radio" name="r{{ loop.index0 }}" value="fail"> Fail</label>
+      <label><input type="radio" name="r{{ loop.index0 }}" value="na"> N/A</label></td></tr>{% endfor %}</table>
+  <label>Date done<input type="date" name="completed_on" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}"></label>
+  <label>Engineer / agency<input name="engineer_name" value="{{ current_user.full_name }}" maxlength="120"></label>
+  <label>Certificate / report no.{% if wo.plan_type != 'pm' %} (required){% endif %}<input name="certificate_no" maxlength="80" {{ 'required' if wo.plan_type != 'pm' }}></label>
+  <label>Certificate file (PDF / image)<input type="file" name="certificate" accept=".pdf,.jpg,.jpeg,.png"></label>
+  <label>Notes<textarea name="notes" rows="2"></textarea></label>
+  <div class="btn-row"><button type="submit">Save result</button></div>
+  <p class="help">Any "Fail" makes the result FAIL. A failed calibration or safety test puts the asset Out of service and opens a ticket.</p>
+</form></div>
+{% endif %}
+</div></div>
+{% endblock %}

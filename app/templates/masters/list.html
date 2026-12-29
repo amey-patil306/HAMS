@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, pager %}
+{% set title = "Masters: " ~ spec.title %}
+{% block content %}
+<div class="btn-row noprint">
+  {% for k, s in specs.items() %}<a class="btn small {{ '' if k == spec.kind else 'secondary' }}" href="{{ url_for('masters.index', kind=k) }}">{{ s.title }}</a>{% endfor %}
+</div>
+<form class="box tight" method="get" data-autosubmit>
+  <div class="row">
+    <label class="grow">Search<input name="q" value="{{ q }}"></label>
+    <label>Show<select name="show"><option value="active" {{ 'selected' if show == 'active' }}>Active</option>
+      <option value="inactive" {{ 'selected' if show == 'inactive' }}>Inactive / merged</option><option value="all" {{ 'selected' if show == 'all' }}>All</option></select></label>
+    <button type="submit">Search</button>
+    <span class="spacer"></span>
+    <a class="btn secondary" href="{{ url_for('masters.merge', kind=spec.kind) }}">Merge duplicates</a>
+    <a class="btn" href="{{ url_for('masters.edit', kind=spec.kind) }}">+ Add {{ spec.singular }}</a>
+  </div>
+</form>
+<div class="box">
+  <div class="table-wrap"><table>
+    <tr>{% for attr, head in spec.list_columns %}<th>{{ head }}</th>{% endfor %}<th class="right">Assets</th><th>State</th><th></th></tr>
+    {% for o in page.items %}
+    <tr>
+      {% for attr, head in spec.list_columns %}
+        {% set v = o[attr] %}
+        <td>{% if v is sameas true %}Yes{% elif v is sameas false %}{% elif attr == 'asset_class' %}{{ class_labels.get(v, v) }}{% else %}{{ v if v is not none else '' }}{% endif %}</td>
+      {% endfor %}
+      <td class="right">{% if counts.get(o.id) %}{% if spec.kind == 'model' %}{{ counts[o.id] }}{% else %}<a href="{{ url_for('assets.index', **{spec.kind: o.id}) }}">{{ counts[o.id] }}</a>{% endif %}{% else %}0{% endif %}</td>
+      <td>{% if o.merged_into_id %}<span class="pill unchanged">merged</span>{% elif not o.active %}<span class="pill unchanged">inactive</span>{% else %}<span class="pill add">active</span>{% endif %}</td>
+      <td class="nowrap">
+        {% if not o.merged_into_id %}
+        <a class="btn small secondary" href="{{ url_for('masters.edit', kind=spec.kind, obj_id=o.id) }}">Edit</a>
+        <form class="inline" method="post" action="{{ url_for('masters.toggle', kind=spec.kind, obj_id=o.id) }}">{{ csrf() }}
+          <button class="small secondary" type="submit">{{ 'Deactivate' if o.active else 'Activate' }}</button></form>
+        {% if o.active %}<a class="btn small secondary" href="{{ url_for('masters.merge', kind=spec.kind, source=o.id) }}">Merge…</a>{% endif %}
+        {% endif %}
+      </td>
+    </tr>
+    {% else %}<tr><td colspan="9" class="muted">No entries.</td></tr>{% endfor %}
+  </table></div>
+  {{ pager(page) }}
+</div>
+<p class="small muted">Entries are deactivated, never deleted, so existing records keep their history.</p>
+{% endblock %}

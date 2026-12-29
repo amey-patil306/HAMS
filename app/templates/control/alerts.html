@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% set title = "Alert centre" %}
+{% block content %}
+<p class="help">Alerts are worked out live from the register. Acknowledging hides an alert for you only; it comes back at the next due cycle.
+  Overdue items on High-criticality equipment escalate (red) after the number of days set in Settings.</p>
+<form method="post">{{ csrf() }}
+<div class="box"><div class="table-wrap"><table class="compact">
+  <tr><th><input type="checkbox" data-select-all aria-label="Select all"></th><th>Type</th><th>Alert</th><th>Department</th><th>Due</th></tr>
+  {% for a in alerts %}
+  <tr class="alert-row {{ 'escalated' if a.escalated }}"><td><input type="checkbox" name="key" value="{{ a.key }}"></td>
+    <td><span class="pill sev-{{ a.severity }}">{{ a.kind }}</span></td>
+    <td><a href="{{ a.url }}">{{ a.title }}</a>{% if a.escalated %} <b class="bad">ESCALATED</b>{% endif %}<div class="small muted">{{ a.detail }}</div></td>
+    <td>{{ a.department or '' }}</td><td class="nowrap">{{ a.due|d if a.due }}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">No alerts. 🎉</td></tr>{% endfor %}
+</table></div>
+{% if alerts %}<div class="btn-row"><button type="submit" class="secondary">Acknowledge selected</button></div>{% endif %}
+</div></form>
+{% endblock %}

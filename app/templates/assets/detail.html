@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, status_pill, select, icon %}
+{% set title = asset.tag ~ " — " ~ asset.name %}
+{% block page_header %}{% endblock %}
+{% block content %}
+{% if asset.status_enum.is_alarm %}
+<div class="alarm" role="alert">
+  {% if asset.status == 'out_of_service' %}DO NOT USE — this equipment is marked OUT OF SERVICE (unsafe).
+  {% elif asset.status == 'missing' %}This asset is reported MISSING. Inform the Store / Asset Manager where it was found.
+  {% elif asset.status == 'condemned' %}CONDEMNED — awaiting disposal. Do not use.
+  {% else %}DISPOSED — this asset should no longer be in the hospital. Inform the Store.{% endif %}
+  <small>Status since {{ asset.status_changed_at|dt }}.{% set last = events|selectattr('to_status', 'equalto', asset.status)|first %}{% if last and last.note %} Reason: {{ last.note }}{% endif %}</small>
+</div>
+{% endif %}
+
+{% for inc in safety_flags %}
+<div class="alarm" role="alert">{{ inc.kind_label|upper }} {{ inc.number }}{% if inc.reference %} ({{ inc.reference }}){% endif %}: {{ inc.title }}.
+  <small>This unit is affected and has no final action yet. Check with Biomedical before use.
+  {% if can(P.SERVICE_VIEW) %}<a href="{{ url_for('service.incident', incident_id=inc.id) }}">Open the record</a>{% endif %}</small></div>
+{% endfor %}
+{% if pending_transfer %}<div class="notice">In transit to <b>{{ pending_transfer.to_department.name }}</b>{% if pending_transfer.is_loan %} (loan until {{ pending_transfer.return_due|d }}){% endif %}, waiting for acceptance. <a href="{{ url_for('control.transfers') }}">Transfers</a></div>{% endif %}
+{% if open_disposal %}<div class="notice">Disposal request {{ open_disposal.status }}. <a href="{{ url_for('control.disposal', disposal_id=open_disposal.id) }}">Open</a></div>{% endif %}
+{% for t in open_tickets %}<div class="notice">Open ticket <a href="{{ url_for('service.ticket', ticket_id=t.id) }}">{{ t.number }}</a> ({{ t.priority_label }}, {{ t.status_enum.label }}): {{ t.problem }}</div>{% endfor %}
+
+<div class="detail-head">
+  <div>
+    <h1><span class="tag">{{ asset.tag }}</span>{{ asset.name }}</h1>
+    <div>{{ status_pill(asset.status) }}
+      {% if asset.criticality %}<span class="pill">{{ asset.criticality }} criticality</span>{% endif %}
+      <span class="muted small">{{ asset.category.full_name if asset.category }}{% if asset.sub_category %} / {{ asset.sub_category.name }}{% endif %}</span></div>
+    <p class="small muted">
+      {% if asset.department %}{{ asset.department.name }}{% else %}No department{% endif %}
+      {% if asset.location %} · {{ asset.location.name }}{% endif %}
+      {% if asset.last_seen_at %} · Last seen {{ asset.last_seen_location }} on {{ asset.last_seen_at|dt }}{% if asset.last_seen_by %} by {{ asset.last_seen_by.full_name }}{% endif %}{% endif %}
+    </p>
+  </div>
+  <div class="btn-row noprint">
+    {% if can(P.TICKET_CREATE) and asset.status not in ('disposed', 'condemned') %}<a class="btn danger" href="{{ url_for('service.report_fault', asset_id=asset.id, scanned=1 if scanned else None) }}">{{ icon('wrench') }} Report a fault</a>{% endif %}
+    {% if editable %}<a class="btn secondary" href="{{ url_for('assets.edit', asset_id=asset.id) }}">{{ icon('edit') }} Edit</a>{% endif %}
+    {% if can(P.LABELS_PRINT) %}<a class="btn secondary" href="{{ url_for('assets.labels', ids=asset.id) }}">{{ icon('scan') }} Label</a>{% endif %}
+    <button type="button" class="secondary" data-print>{{ icon('printer') }} Print</button>
+  </div>
+</div>
+
+{% if dup_serials %}<div class="notice">Serial number also recorded for
+  {% for d in dup_serials %}<a href="{{ url_for('assets.detail', asset_id=d.id) }}">{{ d.tag }}</a>{{ ', ' if not loop.last }}{% endfor %} (same make and model). Check which is right.</div>{% endif %}
+
+<div class="two-col">
+  <div>
+    {% for section, fields in sections %}
+      {% set rows = [] %}
+      {% for f in fields if f not in hidden and value_of(asset, f) not in ('', none) and f != 'tag' and f != 'name' %}{% set _ = rows.append(f) %}{% endfor %}
+      {% if rows %}
+      <div class="box tight">
+        <h3>{{ section }}</h3>
+        <table class="kv compact">
+          {% for f in rows %}<tr><th>{{ labels[f] }}</th><td>{{ value_of(asset, f) }}</td></tr>{% endfor %}
+        </table>
+      </div>
+      {% endif %}
+    {% endfor %}
+    {% if book_value is not none %}<div class="box tight"><h3>Book value today</h3><p><b>{{ book_value|money }}</b> <span class="small muted">({{ asset.category.depreciation_method if asset.category else 'SLM' }}; estimate until Finance signs off)</span></p></div>{% endif %}
+    {% if work_orders %}
+    <div class="box tight"><h3>PM / calibration / safety</h3>
+      <table class="compact"><tr><th>WO</th><th>Type</th><th>Due</th><th>Result</th></tr>
+      {% for w in work_orders %}<tr><td><a href="{{ url_for('service.work_order', wo_id=w.id) }}">{{ w.number }}</a></td><td>{{ w.type_label }}</td><td>{{ w.due_date|d }}</td>
+        <td>{% if w.status == 'done' %}<span class="pill {{ 'ok' if w.outcome == 'pass' else 'reject' }}">{{ w.outcome|upper }}</span> {{ w.completed_on|d }}{% elif w.due_date < today_date %}<span class="pill reject">OVERDUE</span>{% else %}Open{% endif %}</td></tr>{% endfor %}
+      </table></div>
+    {% endif %}
+    {% include "_attachments.html" with context %}
+    <p class="small muted">Registered {{ asset.created_at|dt }}{% if asset.created_by %} by {{ asset.created_by.full_name }}{% endif %}{% if asset.import_batch_id %} (import #{{ asset.import_batch_id }}){% endif %}. Last changed {{ asset.updated_at|dt }}.</p>
+  </div>
+
+  <div class="actions-panel noprint">
+    {% if can(P.ASSET_LOCATION) and asset.status != 'disposed' %}
+    <details {{ 'open' if scanned }}>
+      <summary>I can see this asset — update where it is</summary>
+      <div>
+        <form method="post" action="{{ url_for('assets.seen', asset_id=asset.id) }}">
+          {{ csrf() }}
+          <label>Where is it now? (ward / room / bed)<input name="where" required maxlength="200" value=""></label>
+          <label>Condition<select name="condition"><option>Working</option><option>Needs attention</option><option>Not working</option></select></label>
+          <div class="btn-row"><button type="submit">Save</button></div>
+        </form>
+      </div>
+    </details>
+    {% endif %}
+
+    {% if move_options and asset.status not in ('disposed', 'missing') %}
+    <details>
+      <summary>Move / allocate / return to store</summary>
+      <div>
+        <form method="post" action="{{ url_for('assets.move', asset_id=asset.id) }}">
+          {{ csrf() }}
+          <label>To department{{ select('department_id', move_options.department_id, asset.department_id or '', blank='— None (store) —') }}</label>
+          <label>To location{{ select('location_id', move_options.location_id, asset.location_id or '', blank='— None —') }}</label>
+          <label>Received by<input name="person" maxlength="120"></label>
+          <label>Reason / remarks<input name="note" maxlength="500"></label>
+          <div class="btn-row"><button type="submit">Move</button></div>
+          <p class="help">A store location makes the asset "In store"; any other location makes it "In use".</p>
+        </form>
+      </div>
+    </details>
+    {% endif %}
+
+    {% if can(P.TRANSFER_REQUEST) and asset.status in ('in_store', 'in_use') %}
+    <details>
+      <summary>Transfer / lend to another department</summary>
+      <div>
+        <form method="post" action="{{ url_for('control.transfer_request', asset_id=asset.id) }}">
+          {{ csrf() }}
+          <label>To department{{ select('to_department_id', departments, '', blank='— choose —') }}</label>
+          <label>To location (optional){{ select('to_location_id', locations, '', blank='— None —') }}</label>
+          <label>Reason<input name="reason" required minlength="3" maxlength="500"></label>
+          <label>To be received by<input name="receiver_name" maxlength="120"></label>
+          <label class="check"><input type="checkbox" name="is_loan" value="1"> This is a temporary loan</label>
+          <label>Return by (for loans)<input name="return_due" type="date"></label>
+          <div class="btn-row"><button type="submit">Request transfer</button></div>
+          <p class="help">The asset shows "In transit" until the receiving In-charge accepts it.</p>
+        </form>
+      </div>
+    </details>
+    {% endif %}
+
+    {% if can(P.DISPOSAL_REQUEST) and asset.status not in ('disposed', 'condemned', 'in_transit') and not open_disposal %}
+    <details>
+      <summary>Request condemnation / disposal</summary>
+      <div>
+        <form method="post" action="{{ url_for('control.disposal_request', asset_id=asset.id) }}" data-confirm="Request condemnation of {{ asset.tag }}?">
+          {{ csrf() }}
+          <label>Reason<input name="reason" required minlength="5" maxlength="500"></label>
+          <label>Engineer's assessment<textarea name="assessment" required minlength="5" rows="3"></textarea></label>
+          <div class="btn-row"><button type="submit" class="danger">Request</button></div>
+          <p class="help">A different person must approve. Above the limit, Finance must approve.</p>
+        </form>
+      </div>
+    </details>
+    {% endif %}
+
+    {% if actions %}
+    <details>
+      <summary>Change status</summary>
+      <div>
+        <form method="post" action="{{ url_for('assets.change_status', asset_id=asset.id) }}" data-confirm="Change the status of {{ asset.tag }}?">
+          {{ csrf() }}
+          <label>Action<select name="action" required>{% for a in actions %}<option value="{{ a.key }}">{{ a.label }}</option>{% endfor %}</select></label>
+          <label>Reason (required)<input name="note" required minlength="3" maxlength="500"></label>
+          <div class="btn-row"><button type="submit">Apply</button></div>
+        </form>
+      </div>
+    </details>
+    {% endif %}
+  </div>
+</div>
+
+<h2>History</h2>
+<div class="box">
+  <div class="table-wrap">
+  <table class="compact">
+    <tr><th>When</th><th>What</th><th>From</th><th>To</th><th>By</th><th>Details</th><th class="noprint"></th></tr>
+    {% for e in events %}
+    <tr>
+      <td class="nowrap">{{ e.at|dt }}</td>
+      <td>{{ e.type_label }}{% if e.corrected_by_event_id %} <span class="pill reject">corrected</span>{% endif %}</td>
+      <td>{% if e.from_department %}{{ e.from_department.name }}{% endif %}{% if e.from_location %}<div class="small muted">{{ e.from_location.name }}</div>{% endif %}
+          {% if e.from_status and e.from_status != e.to_status %}<div>{{ status_pill(e.from_status) }}</div>{% endif %}</td>
+      <td>{% if e.to_department %}{{ e.to_department.name }}{% endif %}{% if e.to_location %}<div class="small muted">{{ e.to_location.name }}</div>{% endif %}
+          {% if e.to_status and e.from_status != e.to_status %}<div>{{ status_pill(e.to_status) }}</div>{% endif %}</td>
+      <td>{{ e.user.full_name if e.user else 'System' }}</td>
+      <td>{% if e.person and 'custodian' not in hidden %}Received by {{ e.person }}. {% endif %}{{ e.note or '' }}</td>
+      <td class="noprint">
+        {% if latest_move and e.id == latest_move.id and e.event_type == 'moved' and not e.corrected_by_event_id and can(P.ASSET_MOVE) %}
+        <form method="post" action="{{ url_for('assets.correct', event_id=e.id) }}" data-confirm="Reverse this move with a correcting entry?">
+          {{ csrf() }}<input name="note" placeholder="Why was it wrong?" required minlength="3" class="small">
+          <button class="small secondary" type="submit">Correct</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% else %}<tr><td colspan="7" class="muted">No history.</td></tr>{% endfor %}
+  </table>
+  </div>
+</div>
+
+{% if history %}
+<h2>Field changes (audit trail)</h2>
+<div class="box">
+  <div class="table-wrap">
+  <table class="compact">
+    <tr><th>When</th><th>Who</th><th>Device</th><th>Action</th><th>Changes</th></tr>
+    {% for h in history %}
+    <tr><td class="nowrap">{{ h.at|dt }}</td><td>{{ h.username or 'system' }}</td><td class="mono small">{{ h.ip or '' }}</td><td>{{ h.action }}</td>
+      <td class="diff">{% for k, v in (h.changes or {}).items() %}<div><b>{{ labels.get(k, k) }}</b>: {% if v[0] is not none %}<del>{{ v[0] }}</del> → {% endif %}<ins>{{ v[1] if v[1] is not none else '(blank)' }}</ins></div>{% endfor %}
+        {% if h.context and h.context.get('import_batch') %}<div class="muted">Import #{{ h.context.import_batch }}</div>{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

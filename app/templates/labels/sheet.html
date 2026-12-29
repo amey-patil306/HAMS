@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Asset labels</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/labels.css') }}?v={{ app_version }}">
+</head>
+<body>
+<p class="bar">
+  <button type="button" data-print>Print {{ items|length }} label(s)</button>
+  <a href="{{ url_for('assets.index') }}">Back to assets</a>
+  {% if no_base %}<span class="warn">The portal address for QR codes is not set (Settings). These QR codes hold only the tag, so phones will not open the portal.</span>{% endif %}
+  <span class="hint">Printer: 75 × 25 mm labels, scale 100%, margins none.</span>
+</p>
+{% for it in items %}
+<div class="label">
+  <img class="qr" src="{{ it.qr }}" alt="QR">
+  <div class="txt">
+    <div class="hosp">{{ short_name }}</div>
+    <div class="tag">{{ it.asset.tag }}</div>
+    <img class="code" src="{{ it.barcode }}" alt="">
+    <div class="name">{{ it.asset.name }}</div>
+  </div>
+</div>
+{% endfor %}
+<script src="{{ url_for('static', filename='js/app.js') }}?v={{ app_version }}"></script>
+</body>
+</html>

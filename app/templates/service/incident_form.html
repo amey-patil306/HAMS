@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, select %}
+{% set title = "Record incident or recall" %}
+{% block content %}
+<div class="box narrow"><form method="post" data-recall-form="{{ url_for('service.incident_preview') }}">{{ csrf() }}
+  <div class="grid-2">
+    <label>Type<select name="kind">{% for k in kinds %}<option value="{{ k.value }}" {{ 'selected' if request.form.kind == k.value }}>{{ k.label }}</option>{% endfor %}</select></label>
+    <label>Severity<select name="severity">{% for p in priorities %}<option value="{{ p.value }}" {{ 'selected' if p.value == 'high' }}>{{ p.label }}</option>{% endfor %}</select></label>
+  </div>
+  <label>Title<input name="title" required value="{{ request.form.title }}" placeholder="e.g. Infusion pump free-flow risk"></label>
+  <label>What happened / what the notice says<textarea name="description" rows="4" required>{{ request.form.description }}</textarea></label>
+  <div class="grid-2">
+    <label>Date<input type="date" name="occurred_on" value="{{ today.isoformat() }}"></label>
+    <label>Manufacturer / FSCA reference (required for recalls)<input name="reference" value="{{ request.form.reference }}"></label>
+  </div>
+  <fieldset><legend>Affected units — recall: by make, model and serial range</legend>
+    <div class="grid-2">
+      <label>Make{{ select('make_id', makes, request.form.make_id or '') }}</label>
+      <label>Model{{ select('model_id', models, request.form.model_id or '') }}</label>
+      <label>Serial from<input name="serial_from" value="{{ request.form.serial_from }}"></label>
+      <label>Serial to<input name="serial_to" value="{{ request.form.serial_to }}"></label>
+    </div>
+    <div class="btn-row"><button type="button" class="secondary small" data-recall-preview>Preview matching units</button> <span class="small" data-recall-result></span></div>
+    <label>Or / also specific asset tags (one per line)<textarea name="asset_tags" rows="3">{{ request.form.asset_tags or tag }}</textarea></label>
+    <label class="check"><input type="checkbox" name="out_of_service" value="1" checked> Mark all affected units OUT OF SERVICE now</label>
+  </fieldset>
+  <div class="btn-row"><button type="submit">Save</button> <a class="btn secondary" href="{{ url_for('service.incidents') }}">Cancel</a></div>
+</form></div>
+{% endblock %}

@@ -1,0 +1,32 @@
+{# expects: attachments, entity_type, entity_id (via set before include) #}
+{% set ent_type = att_entity_type|default('asset') %}
+{% set ent_id = att_entity_id|default(asset.id if asset is defined else 0) %}
+<div class="box tight attachments">
+  <h3>Documents</h3>
+  {% set current = attachments|selectattr('superseded_by_id', 'none')|list %}
+  {% if current %}
+  <table class="compact">
+    {% for a in current %}
+    <tr><td>{{ att_labels.get(a.kind, a.kind) if att_labels is defined else a.kind|capitalize }}</td>
+      <td><a href="{{ url_for('control.attachment', att_id=a.id) }}" target="_blank" rel="noopener">{{ a.filename }}</a>
+        {% if a.version > 1 %}<span class="pill">v{{ a.version }}</span>{% endif %}
+        <div class="small muted">{{ (a.size / 1024)|round(0)|int }} KB · {{ a.uploaded_at|dt }}{% if a.uploaded_by %} · {{ a.uploaded_by.full_name }}{% endif %}</div>
+        {% set older = attachments|selectattr('superseded_by_id')|selectattr('kind', 'equalto', a.kind)|list %}
+        {% if older and a.version > 1 %}<div class="small muted">Earlier: {% for o in older if o.version < a.version %}<a href="{{ url_for('control.attachment', att_id=o.id) }}">v{{ o.version }}</a> {% endfor %}</div>{% endif %}
+      </td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="muted small">No documents yet.</p>{% endif %}
+  {% if can(P.ATTACH_UPLOAD) %}
+  <details class="noprint"><summary>Upload a document</summary>
+    <form method="post" action="{{ url_for('control.attachment_upload') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="entity_type" value="{{ ent_type }}"><input type="hidden" name="entity_id" value="{{ ent_id }}">
+      <label>What is it?<select name="kind">{% for k, v in att_kinds_all.items() %}<option value="{{ k }}" {{ 'selected' if k == att_default_kind|default('') }}>{{ v }}</option>{% endfor %}</select></label>
+      <label>Replaces (optional)<select name="replaces_id"><option value="">— new document —</option>{% for a in current %}<option value="{{ a.id }}">{{ a.filename }} (v{{ a.version }})</option>{% endfor %}</select></label>
+      <label>File (PDF, JPG or PNG, up to 10 MB)<input type="file" name="file" required accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"></label>
+      <div class="btn-row"><button type="submit">Upload</button></div>
+    </form>
+  </details>
+  {% endif %}
+</div>

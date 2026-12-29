@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+instance/
+wheels/
+.pytest_cache/
+# Legacy prototype data and the raw IT sheet contain personal data; keep them out of version control.
+assets.db
+IT_assets_import.csv
+*.db
+
+# Packaged archive (contains .env and instance secrets)
+*.zip
