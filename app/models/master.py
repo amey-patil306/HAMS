@@ -1,7 +1,9 @@
 """Controlled master lists (FR-04). Forms and imports pick only from these."""
 from __future__ import annotations
 
-from sqlalchemy import JSON, Boolean, ForeignKey, Index, Integer, String, event, text
+from decimal import Decimal
+
+from sqlalchemy import JSON, Boolean, ForeignKey, Index, Integer, Numeric, String, event, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..extensions import db
@@ -67,6 +69,9 @@ class Category(MasterMixin, db.Model):
     # FR-20, set by Finance: SLM (straight line) or WDV (written-down value); residual as % of cost.
     depreciation_method: Mapped[str] = mapped_column(String(5), nullable=False, default="SLM")
     residual_percent: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
+    # EAMS FRS FR-6.4 Units-of-Production: which meter, and the units expected over the asset's life
+    uop_meter: Mapped[str | None] = mapped_column(String(20))
+    uop_total_units: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     # Asset fields that must be filled for this category, e.g. ["serial_no", "make_id"]
     required_fields: Mapped[list | None] = mapped_column(JSON, default=list)
     # Skills an engineer must hold to be assigned work on this category (EAMS FRS 9.1)

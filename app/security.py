@@ -70,6 +70,8 @@ class P(StrEnum):
     # EAMS FRS slice 6
     SWAP_MANAGE = "swap.manage"            # stand-in units for calibration / repair (FR-3.2)
     CLAIM_MANAGE = "claim.manage"          # warranty / AMC claims (FR-5.3)
+    TELEMETRY_RULES = "telemetry.rules"    # threshold rules on IoT / SCADA readings (FR-4.6)
+    API_KEYS = "api.keys"                  # issue and revoke machine API keys
 
 
 _ALL = set(P)
@@ -77,7 +79,7 @@ _ENGINEER = {P.ASSET_VIEW, P.ASSET_EDIT_TECH, P.ASSET_STATUS, P.ASSET_LOCATION, 
              P.PERSONAL_VIEW, P.LABELS_PRINT, P.REPORTS_VIEW, P.TICKET_CREATE, P.TICKET_MANAGE, P.SERVICE_VIEW,
              P.PM_MANAGE, P.CONTRACT_VIEW, P.CONTRACT_MANAGE, P.INCIDENT_MANAGE, P.VERIFY_RUN, P.ATTACH_UPLOAD,
              P.ALERTS_VIEW, P.ASSET_COMMISSION, P.STOCK_VIEW, P.STOCK_ISSUE, P.METER_LOG, P.SWAP_MANAGE,
-             P.CLAIM_MANAGE}
+             P.CLAIM_MANAGE, P.TELEMETRY_RULES}
 ROLE_PERMISSIONS: dict[Role, set[P]] = {
     # Admin runs the system. Nobody, Admin included, can edit or delete audit records.
     Role.ADMIN: _ALL,
@@ -99,7 +101,7 @@ ROLE_PERMISSIONS: dict[Role, set[P]] = {
     Role.PLANNER: {P.ASSET_VIEW, P.ASSET_STATUS, P.ASSET_LOCATION, P.ASSET_EXPORT, P.PERSONAL_VIEW, P.LABELS_PRINT,
                    P.REPORTS_VIEW, P.TICKET_CREATE, P.TICKET_MANAGE, P.TICKET_APPROVE, P.SERVICE_VIEW, P.PM_MANAGE,
                    P.CONTRACT_VIEW, P.INCIDENT_MANAGE, P.ATTACH_UPLOAD, P.ALERTS_VIEW, P.STOCK_VIEW, P.STOCK_ISSUE,
-                   P.VERIFY_RUN, P.METER_LOG, P.SWAP_MANAGE, P.CLAIM_MANAGE},
+                   P.VERIFY_RUN, P.METER_LOG, P.SWAP_MANAGE, P.CLAIM_MANAGE, P.TELEMETRY_RULES},
     Role.QA: {P.ASSET_VIEW, P.ASSET_STATUS, P.ASSET_EXPORT, P.REPORTS_VIEW, P.TICKET_CREATE, P.SERVICE_VIEW,
               P.QA_VERIFY, P.QA_HOLD, P.PM_MANAGE, P.CONTRACT_VIEW, P.INCIDENT_MANAGE, P.ATTACH_UPLOAD, P.ALERTS_VIEW,
               P.STOCK_VIEW},

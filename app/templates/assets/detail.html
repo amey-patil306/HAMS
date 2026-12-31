@@ -64,7 +64,7 @@
       </div>
       {% endif %}
     {% endfor %}
-    {% if book_value is not none %}<div class="box tight"><h3>Book value today</h3><p><b>{{ book_value|money }}</b> <span class="small muted">({{ asset.category.depreciation_method if asset.category else 'SLM' }}; estimate until Finance signs off)</span></p></div>{% endif %}
+    {% if book_value is not none %}<div class="box tight"><h3>Book value today</h3><p><b>{{ book_value|money }}</b> <span class="small muted">({{ asset.category.depreciation_method if asset.category else 'SLM' }}{% if asset.category and asset.category.depreciation_method == 'UOP' %} on {{ asset.category.uop_meter }}{% endif %}; estimate until Finance signs off)</span></p></div>{% endif %}
     {% if work_orders %}
     <div class="box tight"><h3>PM / calibration / safety</h3>
       <table class="compact"><tr><th>WO</th><th>Type</th><th>Due</th><th>Result</th></tr>
@@ -99,6 +99,10 @@
       <table class="compact">{% for m in meters %}<tr><th>{{ m.label }}</th><td class="right">{{ m.latest.value.normalize() if m.latest else '—' }}</td><td class="small muted">{{ m.latest.read_at|dt if m.latest else '' }}</td></tr>{% endfor %}</table>
     </div>
     {% elif can(P.METER_LOG) and asset.status != 'disposed' %}<p class="small"><a href="{{ url_for('service.meters', asset_id=asset.id) }}">Log operating hours / cycles / km</a></p>{% endif %}
+    {% if telemetry %}
+    <div class="box tight"><h3>Telemetry <a class="small" href="{{ url_for('telemetry.asset', asset_id=asset.id) }}">history →</a></h3>
+      <table class="compact">{% for l in telemetry %}<tr><th>{{ l.metric }}</th><td class="right">{{ l.value.normalize() }}{{ ' ' ~ l.unit if l.unit }}</td><td class="small muted">{{ l.at|dt }}</td></tr>{% endfor %}</table></div>
+    {% endif %}
     {% include "_attachments.html" with context %}
     <p class="small muted">Registered {{ asset.created_at|dt }}{% if asset.created_by %} by {{ asset.created_by.full_name }}{% endif %}{% if asset.import_batch_id %} (import #{{ asset.import_batch_id }}){% endif %}. Last changed {{ asset.updated_at|dt }}.</p>
   </div>

@@ -95,6 +95,17 @@ def _parse_form(spec: svc.MasterSpec) -> tuple[dict, dict]:
                 errors[f.name] = "choose an active entry"
         if asset_svc.contains_secret(values.get(f.name)):
             errors[f.name] = "must not contain passwords or recovery keys"
+    if spec.kind == "category":
+        values["depreciation_method"] = values.get("depreciation_method") or "SLM"
+        if values.get("residual_percent") is None:
+            values["residual_percent"] = 5
+        elif not 0 <= values["residual_percent"] < 100:
+            errors["residual_percent"] = "between 0 and 99"
+        if values["depreciation_method"] == "UOP":
+            if not values.get("uop_meter"):
+                errors["uop_meter"] = "choose the meter for units of production"
+            if not values.get("uop_total_units") or values["uop_total_units"] <= 0:
+                errors["uop_total_units"] = "enter the units expected over the asset's life"
     if spec.kind == "category" and values.get("parent_id"):
         parent = db.session.get(svc.SPECS["category"].model, values["parent_id"])
         if parent is not None and parent.parent_id is not None:

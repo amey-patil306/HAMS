@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% set title = "API key issued" %}
+{% block content %}
+<div class="box narrow">
+  <p>Key for <b>{{ k.name }}</b>. Copy it into the gateway now: it is shown only once and cannot be recovered.</p>
+  <p><code class="secret">{{ plain }}</code></p>
+  <p class="small muted">If it is lost, revoke it and issue a new one.</p>
+  <p><a class="btn" href="{{ url_for('telemetry.index') }}">Done</a></p>
+</div>
+{% endblock %}

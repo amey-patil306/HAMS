@@ -255,6 +255,8 @@ def detail(asset_id):
     from ..services import hierarchy
     from ..services.swaps import active_for
     extra["active_swap"] = active_for(asset)
+    from ..services.telemetry import latest_by_metric
+    extra["telemetry"] = latest_by_metric(asset) if can(P.SERVICE_VIEW) else []
     extra["documents"] = hierarchy.documents_for(asset)
     from ..models import DOC_KINDS
     extra["doc_kinds"] = DOC_KINDS
