@@ -253,6 +253,8 @@ def detail(asset_id):
         departments=master_svc.options("department"), locations=master_svc.options("location"),
         book_value=None, meters=[], bom=[], documents=[], bom_parts=[], doc_kinds={})
     from ..services import hierarchy
+    from ..services.swaps import active_for
+    extra["active_swap"] = active_for(asset)
     extra["documents"] = hierarchy.documents_for(asset)
     from ..models import DOC_KINDS
     extra["doc_kinds"] = DOC_KINDS

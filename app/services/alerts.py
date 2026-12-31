@@ -125,6 +125,24 @@ def compute(user) -> list[Alert]:
                                  f"{inv.pending} item(s) to review", url_for("calibration.oot", oot_id=inv.id), None,
                                  dept(inv.asset)))
 
+    # EAMS FR-3.2 / FR-5.3: swaps past due back, claims past the vendor response time
+    if can(P.SWAP_MANAGE) or can(P.SERVICE_VIEW):
+        from .swaps import overdue as overdue_swaps
+        visible_ids = set(db.session.execute(select(Asset.id).where(Asset.id.in_(visible))).scalars())
+        for sw in overdue_swaps():
+            if sw.primary_id in visible_ids:
+                out.append(Alert(f"swap:{sw.id}", "Swap", "high", f"{sw.number}: {sw.primary.tag} due back {sw.due_back:%d-%m-%Y}",
+                                 f"{sw.standin.tag} is still standing in", url_for("support.swaps"), sw.due_back,
+                                 dept(sw.primary)))
+    if can(P.CLAIM_MANAGE):
+        from ..models import ServiceClaim
+        for c in db.session.execute(select(ServiceClaim).where(ServiceClaim.status == "open",
+                                                               ServiceClaim.asset_id.in_(visible))).scalars():
+            if c.response_met is False:
+                out.append(Alert(f"claim:{c.id}", "Vendor", "high", f"{c.number}: {c.supplier.name} has not attended",
+                                 f"{c.asset.tag} — response time {c.contract.response_hours} h passed",
+                                 url_for("support.claim", claim_id=c.id), None, dept(c.asset)))
+
     # Open recalls / safety incidents with units still pending
     if can(P.SERVICE_VIEW) or can(P.INCIDENT_MANAGE):
         from .incidents import pending

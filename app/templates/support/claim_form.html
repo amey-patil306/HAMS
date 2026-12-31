@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% set title = "Claim for " ~ asset.tag %}
+{% block content %}
+<div class="box narrow">
+  <p><a href="{{ url_for('assets.detail', asset_id=asset.id) }}">{{ asset.tag }}</a> {{ asset.name }}</p>
+  {% if not cover %}<p class="notice">This asset has no warranty or contract in force today, so a claim cannot be logged.</p>
+  {% else %}
+  <form method="post">{{ csrf() }}
+    <label>Claim under<select name="cover" required>{% for basis, cid, label in cover %}<option value="{{ basis }}:{{ cid or '' }}">{{ label }}</option>{% endfor %}</select></label>
+    <label>Fault being claimed<textarea name="description" rows="3" required minlength="5"></textarea></label>
+    {% if tickets %}<label>Breakdown ticket<select name="ticket_id"><option value="">—</option>{% for t in tickets %}<option value="{{ t.id }}" {{ 'selected' if t.id|string == ticket_id }}>{{ t.number }} — {{ t.problem[:60] }}</option>{% endfor %}</select></label>{% endif %}
+    <label>Vendor's complaint / docket no.<input name="vendor_reference" maxlength="100"></label>
+    {% if can(P.FINANCE_VIEW) or can(P.CONTRACT_MANAGE) %}<label>Amount claimed (₹, optional)<input name="amount_claimed" inputmode="decimal"></label>{% endif %}
+    <div class="btn-row"><button type="submit">Log claim</button></div>
+    <p class="help">The time logged now starts the vendor's response clock against the contract's response time.</p>
+  </form>{% endif %}
+</div>
+{% endblock %}

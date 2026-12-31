@@ -29,7 +29,7 @@ from . import settings
 from .common import RuleError, event, next_number, set_status, today
 
 CAL_TYPES = (PlanType.CALIBRATION.value, PlanType.SAFETY.value)
-HOLDABLE = (AssetStatus.IN_STORE.value, AssetStatus.IN_USE.value)
+HOLDABLE = (AssetStatus.IN_STORE.value, AssetStatus.IN_USE.value, AssetStatus.IDLE.value)
 NOT_USABLE_AS_STANDARD = (AssetStatus.ON_HOLD.value, AssetStatus.OUT_OF_SERVICE.value, AssetStatus.CONDEMNED.value,
                           AssetStatus.DISPOSED.value, AssetStatus.MISSING.value, AssetStatus.PENDING_COMMISSIONING.value)
 

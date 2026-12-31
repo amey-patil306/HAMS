@@ -37,7 +37,7 @@ FISHBONE = {"people": "People", "machine": "Equipment", "method": "Method / proc
 def sync_asset_status(asset: Asset) -> None:
     active = db.session.execute(select(Ticket.id).where(Ticket.asset_id == asset.id, Ticket.status.in_(ACTIVE))
                                 .limit(1)).first() is not None
-    if active and asset.status in (AssetStatus.IN_STORE.value, AssetStatus.IN_USE.value):
+    if active and asset.status in (AssetStatus.IN_STORE.value, AssetStatus.IN_USE.value, AssetStatus.IDLE.value):
         set_status(asset, AssetStatus.UNDER_MAINTENANCE, EventType.TICKET, "Breakdown ticket open")
     elif not active and asset.status == AssetStatus.UNDER_MAINTENANCE.value:
         from .calibration import blocked_reason

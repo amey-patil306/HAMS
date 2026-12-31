@@ -30,9 +30,9 @@ Legend: **Done** = met by existing code · **Partial** = exists but short of the
 | FR-2.1 GRN ingestion | **Done (slice 1)** | |
 | FR-2.2 CWIP → fixed asset | **Done (slice 1)** | |
 | FR-2.3 Commissioning gate | **Done (slice 1)** | |
-| 4.1 Lifecycle states | Partial | Adds *Pending commissioning* (slice 1) and *Quarantined / On hold* (slice 4). No separate *Idle / Standby*. |
+| 4.1 Lifecycle states | **Done** | Adds *Pending commissioning* (slice 1), *Quarantined / On hold* (slice 4), *Idle / Standby* (slice 6). *Draft* is the GRN draft; *Decommissioned* is *Condemned*. |
 | FR-3.1 Transfers with approval | Done | No gate pass / runtime capture. |
-| FR-3.2 Loaner workflow | Partial | Loans with due-back; no swap / auto-restore of primary. |
+| FR-3.2 Loaner workflow | **Done (slice 6)** | Loans with due-back; calibration / repair swaps with a stand-in, due-back alerts and automatic restoration of both assignments. |
 | FR-3.3 Physical verification | Done | Found / elsewhere / missing; no "unregistered" bucket. |
 
 ## Steps 5–6 — Maintenance, calibration, warranties
@@ -47,7 +47,7 @@ Legend: **Done** = met by existing code · **Partial** = exists but short of the
 | FR-4.6 / 4.7 IoT telemetry & alerts | Gap | FRS Phase 3. |
 | FR-5.1 Calibration cycles | **Done (slice 4)** | Tolerances, as-found / as-left readings, reference standards (in-house or external) with certificate checks, certificate expiry; overdue safety-critical equipment held automatically and blocked from Active. |
 | FR-5.2 OOT impact | **Done (slice 4)** | OOT investigation lists calibrations done with the instrument and its period of use since the last pass; QA adds procedures / batches, decides each (repeat pulls re-calibration forward), closes with conclusion and CAPA link. |
-| FR-5.3 AMC / warranty tracking | Partial | Contracts, visits, 90/60/30 renewal; no claim history / vendor scorecard. |
+| FR-5.3 AMC / warranty tracking | **Done (slice 6)** | Contracts, visits, 90/60/30 renewal; warranty / AMC claims with response SLA and recoveries; vendor scorecard. |
 
 ## Steps 7–8 — Spares, costing, work orders
 
@@ -80,4 +80,5 @@ TLS (Caddy), backups: Done. AES-256 at rest: depends on disk encryption on the s
 3. Slice 3 — WO lifecycle with approvals, QA verification and sign-offs (FR-7.1, 7.3); SLA timers & escalation (FR-4.4). **Done.**
 4. Slice 4 — Calibration/QA role, block-on-overdue calibration, OOT impact (FR-5.1, 5.2). **Done.**
 5. Slice 5 — Meter-based PM, numeric tolerances (FR-4.1, 4.2); parent-child / BOM (FR-1.3); TCO (FR-6.5); KPIs. **Done.**
-6. Later (FRS Phases 2–3): offline mobile, ERP/DMS/SSO, telemetry/PdM, chargebacks.
+6. Slice 6 — Swaps (FR-3.2), claims and vendor scorecard (FR-5.3), Idle / Standby. **Done.**
+7. Later (FRS Phases 2–3): offline mobile, ERP / SSO, telemetry / PdM.

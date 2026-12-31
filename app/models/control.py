@@ -160,3 +160,48 @@ class FinancialYearClose(db.Model):
     closed_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow)
     snapshot: Mapped[dict] = mapped_column(JSON, nullable=False)
     closed_by = relationship("User")
+
+
+SWAP_REASONS = {"calibration": "Calibration", "repair": "Repair", "pm": "Preventive maintenance", "other": "Other"}
+
+
+class Swap(TimestampMixin, db.Model):
+    """FRS FR-3.2: a stand-in unit covers for a primary asset away for calibration or repair. Both
+    assignments are recorded so they can be restored automatically."""
+    __tablename__ = "swap"
+    __audit__ = True
+    __audit_exclude__ = {"updated_at"}
+    __audit_label__ = "number"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    number: Mapped[str] = mapped_column(String(20), nullable=False, unique=True)
+    primary_id: Mapped[int] = mapped_column(ForeignKey("asset.id"), nullable=False, index=True)
+    standin_id: Mapped[int] = mapped_column(ForeignKey("asset.id"), nullable=False, index=True)
+    reason: Mapped[str] = mapped_column(String(15), nullable=False)
+    note: Mapped[str | None] = mapped_column(Text)
+    due_back: Mapped[date] = mapped_column(Date, nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="active", index=True)  # active / restored
+    primary_department_id: Mapped[int | None] = mapped_column(ForeignKey("department.id"))
+    primary_location_id: Mapped[int | None] = mapped_column(ForeignKey("location.id"))
+    standin_department_id: Mapped[int | None] = mapped_column(ForeignKey("department.id"))
+    standin_location_id: Mapped[int | None] = mapped_column(ForeignKey("location.id"))
+    ticket_id: Mapped[int | None] = mapped_column(ForeignKey("ticket.id"))
+    work_order_id: Mapped[int | None] = mapped_column(ForeignKey("work_order.id"))
+    started_by_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    restored_by_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    restored_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+    primary = relationship("Asset", foreign_keys=[primary_id])
+    standin = relationship("Asset", foreign_keys=[standin_id])
+    primary_department = relationship("Department", foreign_keys=[primary_department_id])
+    primary_location = relationship("Location", foreign_keys=[primary_location_id])
+    standin_department = relationship("Department", foreign_keys=[standin_department_id])
+    standin_location = relationship("Location", foreign_keys=[standin_location_id])
+    ticket = relationship("Ticket")
+    work_order = relationship("WorkOrder")
+    started_by = relationship("User", foreign_keys=[started_by_id])
+    restored_by = relationship("User", foreign_keys=[restored_by_id])
+
+    @property
+    def reason_label(self) -> str:
+        return SWAP_REASONS.get(self.reason, self.reason)

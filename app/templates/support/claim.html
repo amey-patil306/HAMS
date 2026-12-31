@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, status_pill %}
+{% set title = "Claim " ~ c.number %}
+{% block content %}
+<div class="two-col"><div>
+<div class="box tight"><table class="kv compact">
+  <tr><th>Asset</th><td><a href="{{ url_for('assets.detail', asset_id=c.asset.id) }}">{{ c.asset.tag }}</a> — {{ c.asset.name }} {{ status_pill(c.asset.status) }}</td></tr>
+  <tr><th>Vendor</th><td>{{ c.supplier.name }}</td></tr>
+  <tr><th>Under</th><td>{% if c.basis == 'warranty' %}Warranty to {{ c.asset.warranty_end|d }}{% else %}<a href="{{ url_for('service.contract', contract_id=c.contract.id) }}">{{ c.contract.contract_type }} {{ c.contract.number }}</a>{% if c.contract.response_hours %} · response within {{ c.contract.response_hours }} h{% endif %}{% endif %}</td></tr>
+  <tr><th>Fault</th><td>{{ c.description }}</td></tr>
+  {% if c.ticket %}<tr><th>Ticket</th><td><a href="{{ url_for('service.ticket', ticket_id=c.ticket.id) }}">{{ c.ticket.number }}</a></td></tr>{% endif %}
+  <tr><th>Vendor reference</th><td>{{ c.vendor_reference or '—' }}</td></tr>
+  <tr><th>Logged</th><td>{{ c.logged_at|dt }}{% if c.logged_by %} by {{ c.logged_by.full_name }}{% endif %}</td></tr>
+  <tr><th>Attended</th><td>{% if c.attended_at %}{{ c.attended_at|dt }} ({{ c.response_hours }} h){% else %}—{% endif %}
+    {% if c.response_met is true %}<span class="pill ok">SLA met</span>{% elif c.response_met is false %}<span class="pill reject">SLA missed</span>{% endif %}</td></tr>
+  <tr><th>Status</th><td><span class="pill {{ 'change' if c.status in ('open', 'attended') else ('reject' if c.status == 'rejected' else 'ok') }}">{{ c.status_label }}</span>{% if c.resolved_at %} · {{ c.resolved_at|dt }}{% endif %}</td></tr>
+  {% if c.outcome_note %}<tr><th>Outcome</th><td>{{ c.outcome_note }}</td></tr>{% endif %}
+  {% if can(P.FINANCE_VIEW) or can(P.CONTRACT_MANAGE) %}<tr><th>Claimed / recovered</th><td>{{ c.amount_claimed|money if c.amount_claimed is not none else '—' }} / {{ c.amount_recovered|money if c.amount_recovered is not none else '—' }}</td></tr>{% endif %}
+</table></div>
+</div>
+<div class="actions-panel">
+{% if can(P.CLAIM_MANAGE) %}
+  {% if c.status == 'open' %}<details open><summary>Vendor attended</summary><div>
+    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="attend">
+      <label>When (blank = now)<input type="datetime-local" name="at"></label>
+      <label>Vendor reference<input name="vendor_reference" maxlength="100" value="{{ c.vendor_reference or '' }}"></label>
+      <div class="btn-row"><button type="submit">Record attendance</button></div></form></div></details>{% endif %}
+  {% if c.status in ('open', 'attended') %}<details open><summary>Settle</summary><div>
+    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="resolve">
+      <label>Resolved when (blank = now)<input type="datetime-local" name="at"></label>
+      {% if can(P.FINANCE_VIEW) or can(P.CONTRACT_MANAGE) %}<label>Amount recovered / waived (₹)<input name="recovered" inputmode="decimal"></label>{% endif %}
+      <label>Outcome<input name="note" maxlength="500"></label>
+      <div class="btn-row"><button type="submit">Resolved</button></div></form>
+    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="reject">
+      <label>Vendor's reason for rejecting<input name="note" required minlength="3" maxlength="500"></label>
+      <div class="btn-row"><button type="submit" class="danger">Rejected by vendor</button></div></form></div></details>{% endif %}
+  {% if c.status == 'resolved' %}<form method="post">{{ csrf() }}<input type="hidden" name="action" value="close"><button type="submit">Close claim</button></form>{% endif %}
+{% endif %}
+</div></div>
+{% endblock %}

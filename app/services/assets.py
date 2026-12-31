@@ -401,17 +401,20 @@ def _fs(*s):
 
 S = AssetStatus
 STATUS_ACTIONS: dict[str, StatusAction] = {a.key: a for a in [
-    StatusAction("send_maintenance", "Send for maintenance", _fs(S.IN_STORE, S.IN_USE), S.UNDER_MAINTENANCE, "asset.status"),
+    StatusAction("send_maintenance", "Send for maintenance", _fs(S.IN_STORE, S.IN_USE, S.IDLE), S.UNDER_MAINTENANCE, "asset.status"),
     StatusAction("return_maintenance", "Back from maintenance", _fs(S.UNDER_MAINTENANCE), None, "asset.status"),
-    StatusAction("out_of_service", "Mark out of service (unsafe)", _fs(S.IN_STORE, S.IN_USE, S.UNDER_MAINTENANCE),
+    StatusAction("out_of_service", "Mark out of service (unsafe)", _fs(S.IN_STORE, S.IN_USE, S.UNDER_MAINTENANCE, S.IDLE),
                  S.OUT_OF_SERVICE, "asset.status", danger=True),
     StatusAction("return_to_service", "Return to service (checked safe)", _fs(S.OUT_OF_SERVICE), None, "asset.status"),
     StatusAction("mark_missing", "Mark missing", _fs(S.IN_STORE, S.IN_USE, S.UNDER_MAINTENANCE, S.OUT_OF_SERVICE,
-                                                     S.ON_HOLD), S.MISSING, "asset.move", danger=True),
+                                                     S.ON_HOLD, S.IDLE), S.MISSING, "asset.move", danger=True),
     # EAMS FRS: QA hold / release tags (FR-5.1)
-    StatusAction("qa_hold", "Place QA hold (quarantine)", _fs(S.IN_STORE, S.IN_USE, S.UNDER_MAINTENANCE, S.OUT_OF_SERVICE),
+    StatusAction("qa_hold", "Place QA hold (quarantine)", _fs(S.IN_STORE, S.IN_USE, S.UNDER_MAINTENANCE, S.OUT_OF_SERVICE,
+                                                             S.IDLE),
                  S.ON_HOLD, "qa.hold", danger=True),
     StatusAction("qa_release", "Release QA hold", _fs(S.ON_HOLD), None, "qa.hold"),
+    StatusAction("mark_idle", "Put on standby (idle)", _fs(S.IN_STORE, S.IN_USE), S.IDLE, "asset.status"),
+    StatusAction("end_idle", "Bring back from standby", _fs(S.IDLE), None, "asset.status"),
     StatusAction("mark_found", "Mark found", _fs(S.MISSING), None, "asset.move"),
 ]}
 

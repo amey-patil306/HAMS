@@ -130,6 +130,7 @@
   </div></details>
   {% endif %}
 
+  {% if can(P.CLAIM_MANAGE) and t.status != 'closed' %}<p class="small"><a href="{{ url_for('support.claim_new', asset_id=t.asset.id, ticket_id=t.id) }}">Log a warranty / AMC claim for this fault</a></p>{% endif %}
   {% if (can(P.TICKET_MANAGE) or can(P.QA_VERIFY)) and t.status != 'closed' %}
   <details><summary>Root cause analysis (5-Why, fishbone, CAPA)</summary><div>
     <form method="post">{{ csrf() }}<input type="hidden" name="action" value="rca">

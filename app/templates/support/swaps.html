@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, pager, status_pill, tabs %}
+{% set title = "Calibration & repair swaps" %}
+{% block content %}
+{{ tabs([('active', 'Active'), ('overdue', 'Overdue'), ('all', 'All')], show, 'support.swaps') }}
+<div class="box"><div class="table-wrap"><table class="compact">
+  <tr><th>Swap</th><th>Primary (away)</th><th>Stand-in</th><th>Why</th><th>Started</th><th>Due back</th><th>Status</th><th></th></tr>
+  {% for s in page.items %}
+  <tr><td>{{ s.number }}</td>
+    <td><a href="{{ url_for('assets.detail', asset_id=s.primary.id) }}">{{ s.primary.tag }}</a> {{ s.primary.name }} {{ status_pill(s.primary.status) }}
+      <div class="small muted">returns to {{ s.primary_department.name if s.primary_department else 'store' }}{% if s.primary_location %} · {{ s.primary_location.name }}{% endif %}</div></td>
+    <td><a href="{{ url_for('assets.detail', asset_id=s.standin.id) }}">{{ s.standin.tag }}</a> {{ s.standin.name }}</td>
+    <td>{{ s.reason_label }}{% if s.ticket %} · <a href="{{ url_for('service.ticket', ticket_id=s.ticket.id) }}">{{ s.ticket.number }}</a>{% endif %}</td>
+    <td class="nowrap">{{ s.created_at|dt }}</td>
+    <td class="nowrap">{{ s.due_back|d }}{% if s.status == 'active' and s.due_back < today %} <span class="pill reject">OVERDUE</span>{% endif %}</td>
+    <td>{% if s.status == 'active' %}<span class="pill change">Active</span>{% else %}<span class="pill ok">Restored</span> <span class="small muted">{{ s.restored_at|dt }}</span>{% endif %}</td>
+    <td>{% if s.status == 'active' and can(P.SWAP_MANAGE) %}<form method="post" action="{{ url_for('support.swap_restore', swap_id=s.id) }}" class="inline">{{ csrf() }}<button type="submit" class="small">Restore both</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="8" class="muted">No swaps.</td></tr>{% endfor %}
+</table></div>{{ pager(page) }}</div>
+<p class="help">Start a swap from the primary asset's page. Restoring moves the primary back to its department and location and returns the stand-in to where it came from.</p>
+{% endblock %}
