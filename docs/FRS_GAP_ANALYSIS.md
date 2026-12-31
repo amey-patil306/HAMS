@@ -13,11 +13,11 @@ Legend: **Done** = met by existing code · **Partial** = exists but short of the
 |---|---|---|
 | System Admin | `admin` | Done |
 | Asset / Inventory Controller | `store_manager` | Done |
-| Maintenance Planner / Scheduler | engineers hold `pm.manage` | Partial — no separate planner role |
+| Maintenance Planner / Scheduler | `maintenance_planner` | **Done (slice 3)** — approves, closes, supervisor sign-off |
 | Technician / Field Engineer | `biomedical_engineer`, `it_engineer` | Done |
-| Calibration / QA Engineer | — | Gap (needed with OOT, FR-5.2) |
+| Calibration / QA Engineer | `qa_engineer` | **Done (slice 3)** — QA verification; OOT in slice 4 |
 | Finance / Cost Accountant | `finance` | Done |
-| Department Head / Approver | `department_incharge` | Partial — no capex/opex approvals |
+| Department Head / Approver | `department_incharge` | Partial — approves work orders for own department; no capex/opex requests |
 | Auditor / Read-Only | `auditor` | Done |
 
 ## Steps 3–4 — Registry, onboarding, lifecycle
@@ -41,9 +41,9 @@ Legend: **Done** = met by existing code · **Partial** = exists but short of the
 |---|---|---|
 | FR-4.1 PM schedules | Partial | Calendar only; no meter-based or whichever-first. |
 | FR-4.2 PM checklists & gates | Partial | Pass/fail/NA + auto ticket on fail; no numeric tolerances or photo-mandatory steps. |
-| FR-4.3 Rapid fault intake (QR) | Done | Downtime clock from report. No symptom codes. |
-| FR-4.4 SLA & escalation | Gap | Response/repair times recorded but no timers/escalation. |
-| FR-4.5 RCA (5-Why, failure codes, CAPA) | Partial | Incident root cause / corrective action text only. |
+| FR-4.3 Rapid fault intake (QR) | **Done** | Symptom codes added (slice 3). |
+| FR-4.4 SLA & escalation | **Done (slice 3)** | Tier matrix, pause while pending parts, auto-assign / reassign, 3 escalation levels. |
+| FR-4.5 RCA (5-Why, failure codes, CAPA) | **Done (slice 3)** | Failure mode / cause / remedy codes, 5-Why, fishbone, CAPA link. |
 | FR-4.6 / 4.7 IoT telemetry & alerts | Gap | FRS Phase 3. |
 | FR-5.1 Calibration cycles | Partial | Calibration plans & certificates; not blocking Active when overdue. |
 | FR-5.2 OOT impact | Gap | |
@@ -58,9 +58,9 @@ Legend: **Done** = met by existing code · **Partial** = exists but short of the
 | FR-6.3 Chargebacks & markup | Partial (slice 2) | Issues charged to the asset's department with stock-point markup and MRP cap; chargeback report in slice 5. |
 | FR-6.4 Depreciation (SLM, WDV, UoP, period lock) | Partial | SLM/WDV with FY close; no Units-of-Production. |
 | FR-6.5 TCO roll-up | Partial | Ticket cost exists; no aggregated TCO. |
-| FR-7.1 WO lifecycle | Partial | Ticket lifecycle is close; no Approved / QA Verified steps. |
+| FR-7.1 WO lifecycle | **Done (slice 3)** | Full FRS sequence with role-gated steps; emergency path. |
 | FR-7.2 Offline mobile | Gap | FRS Phase 2. |
-| FR-7.3 Digital sign-offs | Partial | Engineer recorded; no supervisor / QA sign-off. |
+| FR-7.3 Digital sign-offs | **Done (slice 3)** | Technician, QA, custodian and supervisor sign-offs with time and device. |
 
 ## Step 9 — Integrations & NFRs
 
@@ -71,7 +71,7 @@ TLS (Caddy), backups: Done. AES-256 at rest: depends on disk encryption on the s
 
 1. Slice 1 — GRN onboarding, CWIP, commissioning (FR-2.1–2.3). **Done.**
 2. Slice 2 — Spare parts: stock points, balances, reservations and issue against tickets / WOs (FR-6.1, 6.2). **Done.**
-3. Slice 3 — WO lifecycle with approvals, QA verification and sign-offs (FR-7.1, 7.3); SLA timers & escalation (FR-4.4).
+3. Slice 3 — WO lifecycle with approvals, QA verification and sign-offs (FR-7.1, 7.3); SLA timers & escalation (FR-4.4). **Done.**
 4. Slice 4 — Calibration/QA role, block-on-overdue calibration, OOT impact (FR-5.1, 5.2).
 5. Slice 5 — Meter-based PM, numeric tolerances (FR-4.1, 4.2); parent-child / BOM (FR-1.3); TCO (FR-6.5).
 6. Later (FRS Phases 2–3): offline mobile, ERP/DMS/SSO, telemetry/PdM, chargebacks.
