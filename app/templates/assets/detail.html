@@ -72,6 +72,27 @@
         <td>{% if w.status == 'done' %}<span class="pill {{ 'ok' if w.outcome == 'pass' else 'reject' }}">{{ w.outcome|upper }}</span> {{ w.completed_on|d }}{% elif w.due_date < today_date %}<span class="pill reject">OVERDUE</span>{% else %}Open{% endif %}</td></tr>{% endfor %}
       </table></div>
     {% endif %}
+    <div id="structure"></div>
+    {% if asset.parent or asset.components %}
+    <div class="box tight"><h3>Assembly</h3><table class="kv compact">
+      {% if asset.parent %}<tr><th>Installed in</th><td><a href="{{ url_for('assets.detail', asset_id=asset.parent.id) }}">{{ asset.parent.tag }}</a> {{ asset.parent.name }} {{ status_pill(asset.parent.status) }}</td></tr>{% endif %}
+      {% if asset.components %}<tr><th>Components</th><td>{% for c in asset.components %}<div><a href="{{ url_for('assets.detail', asset_id=c.id) }}">{{ c.tag }}</a> {{ c.name }} {{ status_pill(c.status) }}</div>{% endfor %}
+        <span class="help">A safety-critical assembly is held when a component's calibration is overdue.</span></td></tr>{% endif %}
+    </table></div>{% endif %}
+    {% if bom %}
+    <div class="box tight"><h3>Recommended spares (BOM)</h3><table class="compact">
+      <tr><th>Part</th><th class="right">Qty</th><th class="right">In stock</th><th>For</th><th></th></tr>
+      {% for r in bom %}<tr><td><a href="{{ url_for('stock.part', part_id=r.line.part_id) }}">{{ r.line.part.code }}</a> {{ r.line.part.name }}{% if r.line.note %}<div class="small muted">{{ r.line.note }}</div>{% endif %}</td>
+        <td class="right">{{ r.line.qty.normalize() }}</td><td class="right">{% if r.on_hand <= 0 %}<span class="pill reject">0</span>{% else %}{{ r.on_hand.normalize() }}{% endif %}</td>
+        <td class="small">{{ 'This asset' if r.scope == 'asset' else 'Every ' ~ (asset.model.name if asset.model else 'model') }}</td>
+        <td>{% if can(P.PM_MANAGE) or can(P.STOCK_MANAGE) %}<form method="post" action="{{ url_for('assets.structure', asset_id=asset.id, action='bom_remove') }}">{{ csrf() }}<input type="hidden" name="line_id" value="{{ r.line.id }}"><button type="submit" class="linklike small">Remove</button></form>{% endif %}</td></tr>{% endfor %}
+    </table></div>{% endif %}
+    {% if documents %}
+    <div class="box tight"><h3>Documents (DMS)</h3><table class="compact">
+      {% for d in documents %}<tr><td>{{ d.kind_label }}</td><td><a href="{{ d.url }}" target="_blank" rel="noopener noreferrer">{{ d.title }}</a>{% if d.revision %} <span class="small muted">rev {{ d.revision }}</span>{% endif %}</td>
+        <td class="small muted">{{ 'model' if d.model_id else 'this asset' }}</td>
+        <td>{% if can(P.ASSET_EDIT_TECH) %}<form method="post" action="{{ url_for('assets.structure', asset_id=asset.id, action='doc_retire') }}">{{ csrf() }}<input type="hidden" name="doc_id" value="{{ d.id }}"><button type="submit" class="linklike small">Withdraw</button></form>{% endif %}</td></tr>{% endfor %}
+    </table></div>{% endif %}
     {% if meters %}
     <div class="box tight"><h3>Meters <a class="small" href="{{ url_for('service.meters', asset_id=asset.id) }}">history →</a></h3>
       <table class="compact">{% for m in meters %}<tr><th>{{ m.label }}</th><td class="right">{{ m.latest.value.normalize() if m.latest else '—' }}</td><td class="small muted">{{ m.latest.read_at|dt if m.latest else '' }}</td></tr>{% endfor %}</table>
@@ -96,6 +117,41 @@
     </details>
     {% endif %}
 
+    {% if can(P.ASSET_EDIT_TECH) and asset.status not in ('disposed', 'condemned') %}
+    <details>
+      <summary>Assembly &amp; documents</summary>
+      <div>
+        {% if asset.parent %}
+        <form method="post" action="{{ url_for('assets.structure', asset_id=asset.id, action='remove') }}">{{ csrf() }}
+          <label>Remove from {{ asset.parent.tag }} — reason<input name="note" maxlength="200"></label>
+          <div class="btn-row"><button type="submit" class="secondary">Remove from assembly</button></div></form>
+        {% endif %}
+        <form method="post" action="{{ url_for('assets.structure', asset_id=asset.id, action='install') }}">{{ csrf() }}
+          <label>Install this asset in (parent tag)<input name="parent_tag" required></label>
+          <label>Note<input name="note" maxlength="200"></label>
+          <div class="btn-row"><button type="submit" class="secondary">Install as component</button></div></form>
+        <form method="post" action="{{ url_for('assets.structure', asset_id=asset.id, action='doc_add') }}">{{ csrf() }}
+          <label>Document type<select name="kind">{% for k, l in doc_kinds.items() %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+          <label>Title<input name="title" required maxlength="200"></label>
+          <label>Link (DMS URL)<input name="url" type="url" required maxlength="500" placeholder="https://"></label>
+          <label>Revision<input name="revision" maxlength="30"></label>
+          {% if asset.model %}<label>For<select name="scope"><option value="asset">This asset</option><option value="model">Every {{ asset.model.name }}</option></select></label>{% endif %}
+          <div class="btn-row"><button type="submit" class="secondary">Add document link</button></div>
+          <p class="help">A new revision with the same title replaces the old link; the old one stays on record.</p></form>
+      </div>
+    </details>
+    {% endif %}
+    {% if bom_parts and asset.status != 'disposed' %}
+    <details>
+      <summary>Add recommended spare (BOM)</summary>
+      <div><form method="post" action="{{ url_for('assets.structure', asset_id=asset.id, action='bom_add') }}">{{ csrf() }}
+        <label>Part{{ select('part_id', bom_parts, '', required=True) }}</label>
+        <label>Quantity<input name="qty" inputmode="decimal" required value="1"></label>
+        <label>Note<input name="note" maxlength="200"></label>
+        {% if asset.model %}<label>For<select name="scope"><option value="model">Every {{ asset.model.name }}</option><option value="asset">This asset only</option></select></label>{% endif %}
+        <div class="btn-row"><button type="submit" class="secondary">Add to BOM</button></div></form></div>
+    </details>
+    {% endif %}
     {% if move_options and asset.status not in ('disposed', 'missing') %}
     <details>
       <summary>Move / allocate / return to store</summary>

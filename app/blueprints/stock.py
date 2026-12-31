@@ -264,12 +264,13 @@ def spares_context(*, ticket: Ticket | None = None, work_order: WorkOrder | None
     if not (can(P.STOCK_VIEW) or can(P.STOCK_ISSUE)):
         return {"spares": None}
     moves = svc.moves_for(ticket=ticket, work_order=work_order)
+    from ..services.hierarchy import bom_for
     returned = {m.id: svc.returned_qty(m) for m in moves if m.kind == "issue"}
     return {"spares": {
         "kind": "ticket" if ticket else "wo", "job": ticket or work_order, "moves": moves, "returned": returned,
         "reservations": svc.reservations_for(ticket=ticket, work_order=work_order),
         "cost": svc.spares_cost(moves), "parts": svc.options_parts(), "points": svc.options_points(),
-        "fmt_qty": svc.fmt_qty,
+        "fmt_qty": svc.fmt_qty, "bom": bom_for((ticket or work_order).asset),
         "open": (ticket.status not in ("resolved", "qa_verified", "closed")) if ticket else (work_order.status == "open"),
     }}
 

@@ -62,6 +62,7 @@
   {% endif %}
   {% if wo.plan.uses_meter %}<label>{{ meter_kinds[wo.plan.meter] }} reading now (required)<input name="meter_value" inputmode="decimal" required{% if meter_now %} min="{{ meter_now.value }}"{% endif %}></label>{% endif %}
   <label>Date done<input type="date" name="completed_on" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}"></label>
+  <label>Labour time (minutes, optional)<input name="labour_minutes" type="number" min="0" max="10000"></label>
   <label>Engineer / agency<input name="engineer_name" value="{{ current_user.full_name }}" maxlength="120"></label>
   <label>Certificate / report no.{% if wo.plan_type != 'pm' %} (required){% endif %}<input name="certificate_no" maxlength="80" {{ 'required' if wo.plan_type != 'pm' }}></label>
   <label>Certificate file (PDF / image)<input type="file" name="certificate" accept=".pdf,.jpg,.jpeg,.png"></label>

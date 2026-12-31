@@ -29,6 +29,8 @@
     {% else %}<tr><td colspan="8" class="muted">No spares issued.</td></tr>{% endfor %}
   </table>
   {% if can(P.FINANCE_VIEW) %}<p class="small">Net spares cost: <b>{{ S.cost|money }}</b></p>{% endif %}
+  {% if S.bom %}<p class="small">Recommended for this equipment (BOM):
+    {% for r in S.bom %}<span class="nowrap">{{ r.line.part.code }} × {{ fq(r.line.qty) }}{% if r.on_hand <= 0 %} <span class="pill reject">out of stock</span>{% endif %}</span>{{ ', ' if not loop.last }}{% endfor %}</p>{% endif %}
   {% if S.open and can(P.STOCK_ISSUE) and S.parts %}
   <details><summary>Reserve or issue a spare</summary><div>
     <form method="post" action="{{ url_for('stock.job_action', kind=S.kind, job_id=S.job.id, action='issue') }}">{{ csrf() }}
