@@ -51,4 +51,5 @@
   {% elif t.status == 'resolved' %}<p class="notice">Resolved. Waiting for {{ t.reported_by.full_name }} to confirm.</p>{% endif %}
 </div>
 </div>
+{% include "stock/_spares.html" %}
 {% endblock %}

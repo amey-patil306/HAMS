@@ -31,6 +31,7 @@
     ('PM & calibration', 'service.work_orders', 'calendar', can(P.SERVICE_VIEW) or can(P.PM_MANAGE), ep in ('service.work_orders', 'service.work_order', 'service.plans', 'service.plan_edit')),
     ('AMC / CMC', 'service.contracts', 'file', can(P.CONTRACT_VIEW), ep.startswith('service.contract')),
     ('Incidents & recalls', 'service.incidents', 'alert', can(P.SERVICE_VIEW), ep.startswith('service.incident')),
+    ('Spare parts', 'stock.index', 'box', can(P.STOCK_VIEW), ep.startswith('stock.')),
   ]),
   ('Control', [
     ('Transfers & loans', 'control.transfers', 'transfer', can(P.TRANSFER_REQUEST) or can(P.TRANSFER_DECIDE), ep.startswith('control.transfer')),

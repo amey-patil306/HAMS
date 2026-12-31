@@ -61,6 +61,7 @@ The EAMS Functional Requirement Specification is being added in slices; see
 | FR-2.1 GRN | Goods received notes with tax-inclusive or tax-exclusive prices, GST per line, optional input-tax credit, freight and installation spread by value, a check against the invoice total, and serial numbers per unit. Posting creates one tagged asset per unit. |
 | FR-2.2 CWIP | Received assets stay *Pending commissioning (CWIP)*. They are not depreciated and get no PM work orders. The CWIP register shows how long each asset has waited and the total value. |
 | FR-2.3 Commissioning | Safety, electrical/pressure, functional, accessories and training checks, plus baseline readings and the warranty card (or a reason there is none). A pass sets the capitalisation date (depreciation starts), the warranty dates and the installed location. A fail is kept on record. |
+| FR-6.1–6.3 Spare parts | Parts, stock points, lots by batch and expiry, bins and reorder levels with order suggestions. Reserve, issue (first-expiry-first-out; expired stock is never issued) and return unused spares on tickets and work orders. Issues are charged to the asset's department with the stock-point markup, capped at MRP. Append-only stock ledger; low-stock and expiry alerts. GRN consumable lines are received into stock. |
 
 ## Phase 2 and 3 status
 

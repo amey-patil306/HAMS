@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, select, field_error %}
+{% set title = "Stock points" %}
+{% block content %}
+<div class="two-col"><div>
+<div class="box"><div class="table-wrap"><table class="compact">
+  <tr><th>Name</th><th>Code</th><th>Location</th><th>Department</th><th class="right">Charge-back markup</th><th></th></tr>
+  {% for s in rows %}<tr><td>{{ s.name }}{% if not s.active %} <span class="pill unchanged">inactive</span>{% endif %}</td><td>{{ s.code or '' }}</td>
+    <td>{{ s.location.name if s.location }}</td><td>{{ s.department.name if s.department }}</td><td class="right">{{ s.markup_percent }}%</td>
+    <td>{% if can(P.STOCK_MANAGE) %}<a href="{{ url_for('stock.points', edit=s.id) }}">Edit</a>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">No stock points yet.</td></tr>{% endfor %}
+</table></div></div>
+</div>
+{% if can(P.STOCK_MANAGE) %}
+<div class="actions-panel"><div class="box"><h3>{{ ('Edit ' ~ editing.name) if editing else 'New stock point' }}</h3>
+  <form method="post">{{ csrf() }}{% if editing %}<input type="hidden" name="id" value="{{ editing.id }}">{% endif %}
+    <label class="{{ 'has-error' if errors.get('name') }}">Name<input name="name" required maxlength="120" value="{{ form.get('name') or (editing.name if editing else '') }}">{{ field_error(errors, 'name') }}</label>
+    <label>Code<input name="code" maxlength="20" value="{{ form.get('code') or (editing.code if editing and editing.code else '') }}"></label>
+    <label>Location{{ select('location_id', locations, form.get('location_id') or (editing.location_id if editing else ''), blank='— None —') }}</label>
+    <label>Department (owner){{ select('department_id', departments, form.get('department_id') or (editing.department_id if editing else ''), blank='— None —') }}</label>
+    <label class="{{ 'has-error' if errors.get('markup_percent') }}">Charge-back markup %<input name="markup_percent" inputmode="decimal" value="{{ form.get('markup_percent') or (editing.markup_percent if editing else '0') }}">{{ field_error(errors, 'markup_percent') }}</label>
+    {% if editing %}<label class="check"><input type="checkbox" name="active" value="1" {{ 'checked' if editing.active }}> Active</label>{% endif %}
+    <div class="btn-row"><button type="submit">Save</button>{% if editing %} <a class="btn secondary" href="{{ url_for('stock.points') }}">Cancel</a>{% endif %}</div>
+    <p class="help">Markup is added to cost when spares issued from here are charged to a department (capped at the part's MRP).</p>
+  </form></div></div>
+{% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,47 @@
+{% from "_macros.html" import csrf, select %}
+{% if spares %}{% set S = spares %}{% set fq = S.fmt_qty %}
+<h2 id="spares">Spare parts</h2>
+<div class="box">
+  {% if S.reservations %}
+  <h3>Reserved</h3>
+  <table class="compact">
+    <tr><th>Part</th><th>Stock point</th><th class="right">Reserved</th><th class="right">Issued</th><th>Status</th><th></th></tr>
+    {% for r in S.reservations %}
+    <tr><td>{{ r.part.label }}</td><td>{{ r.stock_point.name }}</td><td class="right">{{ fq(r.qty) }} {{ r.part.unit }}</td>
+      <td class="right">{{ fq(r.issued_qty) }}</td><td><span class="pill {{ 'change' if r.status == 'open' else ('ok' if r.status == 'fulfilled' else 'unchanged') }}">{{ r.status|capitalize }}</span></td>
+      <td>{% if r.status == 'open' and can(P.STOCK_ISSUE) %}<form method="post" action="{{ url_for('stock.job_action', kind=S.kind, job_id=S.job.id, action='cancel') }}">{{ csrf() }}<input type="hidden" name="reservation_id" value="{{ r.id }}"><button class="small secondary" type="submit">Release</button></form>{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+  <h3>Issued</h3>
+  <table class="compact">
+    <tr><th>When</th><th>Part</th><th>Lot</th><th class="right">Qty</th>{% if can(P.FINANCE_VIEW) %}<th class="right">Cost</th><th class="right">Charged</th>{% endif %}<th>By</th><th></th></tr>
+    {% for m in S.moves %}
+    <tr><td class="nowrap">{{ m.at|dt }}</td><td>{{ m.kind_label }}: {{ m.part.label }}</td>
+      <td class="small">{{ m.stock_point.name }}{% if m.lot and m.lot.batch_no %} · {{ m.lot.batch_no }}{% endif %}</td>
+      <td class="right">{{ fq(-m.qty) }} {{ m.part.unit }}</td>
+      {% if can(P.FINANCE_VIEW) %}<td class="right">{{ (-m.value)|money }}</td><td class="right">{{ ((-m.charge_amount) if m.charge_amount is not none else 0)|money }}{% if m.charge_department %}<div class="small muted">{{ m.charge_department.name }}</div>{% endif %}</td>{% endif %}
+      <td>{{ m.user.full_name if m.user else '' }}</td>
+      <td>{% if m.kind == 'issue' and can(P.STOCK_ISSUE) and (-m.qty - S.returned[m.id]) > 0 %}
+        <form method="post" action="{{ url_for('stock.job_action', kind=S.kind, job_id=S.job.id, action='return') }}" class="inline">{{ csrf() }}
+          <input type="hidden" name="move_id" value="{{ m.id }}"><input name="qty" class="small" size="4" inputmode="decimal" value="{{ fq(-m.qty - S.returned[m.id]) }}" aria-label="Quantity to return">
+          <button class="small secondary" type="submit">Return unused</button></form>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="8" class="muted">No spares issued.</td></tr>{% endfor %}
+  </table>
+  {% if can(P.FINANCE_VIEW) %}<p class="small">Net spares cost: <b>{{ S.cost|money }}</b></p>{% endif %}
+  {% if S.open and can(P.STOCK_ISSUE) and S.parts %}
+  <details><summary>Reserve or issue a spare</summary><div>
+    <form method="post" action="{{ url_for('stock.job_action', kind=S.kind, job_id=S.job.id, action='issue') }}">{{ csrf() }}
+      <div class="grid">
+        <label>Part{{ select('part_id', S.parts, '', required=True) }}</label>
+        <label>From stock point{{ select('stock_point_id', S.points, S.points[0][0] if S.points|length == 1 else '', required=True) }}</label>
+        <label>Quantity<input name="qty" inputmode="decimal" required value="1"></label>
+        <label>Note<input name="note" maxlength="300"></label>
+      </div>
+      <div class="btn-row"><button type="submit">Issue now</button>
+        <button type="submit" class="secondary" formaction="{{ url_for('stock.job_action', kind=S.kind, job_id=S.job.id, action='reserve') }}">Reserve for later</button></div>
+      <p class="help">Issues take the batch that expires first. Expired stock is never issued. Unused reservations are released when the job is closed.</p>
+    </form></div></details>
+  {% endif %}
+</div>
+{% endif %}

@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager, select %}
+{% set title = "Stock ledger" %}
+{% block content %}
+<form class="filters" method="get">
+  {{ select('part', parts, request.args.get('part', ''), blank='All parts') }}
+  {{ select('point', points, request.args.get('point', ''), blank='All stock points') }}
+  <select name="kind"><option value="">All movements</option>{% for k, l in kinds.items() %}<option value="{{ k }}" {{ 'selected' if kind == k }}>{{ l }}</option>{% endfor %}</select>
+  <button type="submit">Filter</button></form>
+<div class="box"><div class="table-wrap"><table class="compact">
+  <tr><th>When</th><th>Movement</th><th>Part</th><th>Stock point / lot</th><th class="right">Qty</th>{% if can(P.FINANCE_VIEW) %}<th class="right">Value</th><th class="right">Charged</th>{% endif %}<th>For</th><th>By</th><th>Note</th></tr>
+  {% for m in page.items %}
+  <tr><td class="nowrap">{{ m.at|dt }}</td><td>{{ m.kind_label }}</td><td><a href="{{ url_for('stock.part', part_id=m.part_id) }}">{{ m.part.code }}</a></td>
+    <td class="small">{{ m.stock_point.name }}{% if m.lot and m.lot.batch_no %} · {{ m.lot.batch_no }}{% endif %}{% if m.lot and m.lot.expiry_date %} · exp {{ m.lot.expiry_date|d }}{% endif %}</td>
+    <td class="right">{{ fmt_qty(m.qty) }}</td>
+    {% if can(P.FINANCE_VIEW) %}<td class="right">{{ m.value|money }}</td><td class="right">{% if m.charge_amount is not none %}{{ m.charge_amount|money }}<div class="small muted">{{ m.charge_department.name if m.charge_department }}</div>{% endif %}</td>{% endif %}
+    <td class="small">{% if m.ticket %}<a href="{{ url_for('service.ticket', ticket_id=m.ticket_id) }}">{{ m.ticket.number }}</a>{% elif m.work_order %}<a href="{{ url_for('service.work_order', wo_id=m.work_order_id) }}">{{ m.work_order.number }}</a>{% endif %}{% if m.asset %} · {{ m.asset.tag }}{% endif %}</td>
+    <td>{{ m.user.full_name if m.user else 'System' }}</td><td class="small">{{ m.note or '' }}</td></tr>
+  {% else %}<tr><td colspan="10" class="muted">No movements.</td></tr>{% endfor %}
+</table></div>{{ pager(page) }}</div>
+{% endblock %}

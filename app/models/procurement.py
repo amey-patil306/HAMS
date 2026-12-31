@@ -37,6 +37,7 @@ class Grn(TimestampMixin, db.Model):
     invoice_total: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))  # as printed, to reconcile
     department_id: Mapped[int | None] = mapped_column(ForeignKey("department.id"))
     location_id: Mapped[int | None] = mapped_column(ForeignKey("location.id"))  # where goods were received
+    stock_point_id: Mapped[int | None] = mapped_column(ForeignKey("stock_point.id"))  # consumables go here
     notes: Mapped[str | None] = mapped_column(Text)
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
     posted_by_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
@@ -45,6 +46,7 @@ class Grn(TimestampMixin, db.Model):
     supplier = relationship("Supplier")
     department = relationship("Department")
     location = relationship("Location")
+    stock_point = relationship("StockPoint")
     created_by = relationship("User", foreign_keys=[created_by_id])
     posted_by = relationship("User", foreign_keys=[posted_by_id])
     lines = relationship("GrnLine", back_populates="grn", order_by="GrnLine.line_no",
@@ -77,12 +79,17 @@ class GrnLine(db.Model):
     tax_percent: Mapped[Decimal] = mapped_column(Numeric(5, 2), nullable=False, default=0)
     warranty_months: Mapped[int | None] = mapped_column(Integer)
     serials: Mapped[list | None] = mapped_column(JSON)  # one per unit, in order, for asset lines
+    # Consumable lines post to stock (slice 2)
+    part_id: Mapped[int | None] = mapped_column(ForeignKey("part.id"))
+    batch_no: Mapped[str | None] = mapped_column(String(60))
+    expiry_date: Mapped[date | None] = mapped_column(Date)
 
     grn = relationship("Grn", back_populates="lines")
     category = relationship("Category", foreign_keys=[category_id])
     sub_category = relationship("Category", foreign_keys=[sub_category_id])
     make = relationship("Make")
     model = relationship("AssetModel")
+    part = relationship("Part")
     assets = relationship("Asset", back_populates="grn_line", order_by="Asset.id")
 
     @property

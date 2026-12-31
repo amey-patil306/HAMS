@@ -32,7 +32,7 @@
 
 <div class="two-col"><div>
 <div class="box tight"><table class="kv compact">
-  <tr><th>Goods received</th><td>{{ grn.grn_date|d }}{% if grn.location %} at {{ grn.location.name }}{% endif %}{% if grn.department %} for {{ grn.department.name }}{% endif %}</td></tr>
+  <tr><th>Goods received</th><td>{{ grn.grn_date|d }}{% if grn.location %} at {{ grn.location.name }}{% endif %}{% if grn.stock_point %} · consumables to {{ grn.stock_point.name }}{% endif %}{% if grn.department %} for {{ grn.department.name }}{% endif %}</td></tr>
   {% if grn.po_number %}<tr><th>Purchase order</th><td>{{ grn.po_number }}</td></tr>{% endif %}
   {% if grn.invoice_number or grn.invoice_date %}<tr><th>Invoice</th><td>{{ grn.invoice_number or '' }}{% if grn.invoice_date %} dated {{ grn.invoice_date|d }}{% endif %}</td></tr>{% endif %}
   {% if grn.notes %}<tr><th>Notes</th><td>{{ grn.notes }}</td></tr>{% endif %}
@@ -58,6 +58,7 @@
   {% for c in calc.lines %}{% set ln = c.line %}
   <tr><td>{{ ln.line_no }}</td>
     <td>{{ ln.description }}<div class="small muted">{{ ln.category.name if ln.category }}{% if ln.make %} · {{ ln.make.name }}{% endif %}{% if ln.model %} {{ ln.model.name }}{% endif %}{% if ln.warranty_months %} · {{ ln.warranty_months }} months warranty{% endif %}</div>
+      {% if ln.part %}<div class="small">Stock: {{ ln.part.label }}{% if ln.batch_no %} · batch {{ ln.batch_no }}{% endif %}{% if ln.expiry_date %} · exp {{ ln.expiry_date|d }}{% endif %}</div>{% endif %}
       {% if ln.serials %}<div class="small mono">{{ ln.serials|join(', ') }}</div>{% endif %}</td>
     <td>{{ 'Asset' if ln.is_asset else 'Consumable' }}</td>
     <td class="right">{{ ln.quantity }}</td><td class="right">{{ ln.unit_price|money }}</td><td class="right">{{ ln.tax_percent }}</td>
@@ -67,5 +68,5 @@
     {% for a in ln.assets %}<a href="{{ url_for('assets.detail', asset_id=a.id) }}">{{ a.tag }}</a> {{ status_pill(a.status) }}{{ ' ' if not loop.last }}{% endfor %}</td></tr>{% endif %}
   {% endfor %}
 </table></div></div>
-<p class="help">Cost per unit = taxable value{% if not grn.itc_claimable %} + GST{% endif %} + share of freight and installation, divided over the units (paise are spread so the units add up exactly). Consumable lines are recorded here; they will post to spare-parts stock when that module is added.</p>
+<p class="help">Cost per unit = taxable value{% if not grn.itc_claimable %} + GST{% endif %} + share of freight and installation, divided over the units (paise are spread so the units add up exactly). Consumable lines are received into {{ grn.stock_point.name if grn.stock_point else 'the chosen stock point' }} at the same landed unit cost.</p>
 {% endblock %}

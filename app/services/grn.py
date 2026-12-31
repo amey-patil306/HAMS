@@ -11,7 +11,7 @@ Money rules (all Decimal, rounded to paise):
   largest-remainder method, so the parts always add up exactly to the whole.
 
 Posting creates one asset per unit on each asset line, in status Pending commissioning
-(CWIP). Consumable lines are recorded; they will post to stock with the spare-parts module.
+(CWIP). Consumable lines are received into the GRN's stock point at their landed unit cost.
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from sqlalchemy import func, select
 
 from ..extensions import db
 from ..models import (Asset, AssetModel, AssetStatus, Category, Department, EventType, Grn, GrnLine, GrnStatus,
-                      Location, Make, Supplier)
+                      Location, Make, Part, StockPoint, Supplier)
 from ..models.mixins import utcnow
 from . import assets as asset_svc
 from .common import RuleError, next_number, today
@@ -115,9 +115,9 @@ def compute(grn: Grn) -> GrnCalc:
 
 HEADER_FIELDS = ("supplier_id", "grn_date", "po_number", "invoice_number", "invoice_date", "tax_mode",
                  "itc_claimable", "freight", "installation", "invoice_total", "department_id", "location_id",
-                 "notes")
+                 "stock_point_id", "notes")
 LINE_FIELDS = ("kind", "description", "category_id", "sub_category_id", "make_id", "model_id", "quantity",
-               "unit_price", "tax_percent", "warranty_months", "serials")
+               "unit_price", "tax_percent", "warranty_months", "serials", "part_id", "batch_no", "expiry_date")
 
 
 def _fk(model, raw, label: str, errors: dict, key: str, *, required=False):
@@ -207,6 +207,7 @@ def save_draft(grn: Grn | None, header: dict, lines: list[dict], *, user_id: int
         "invoice_total": _money(header.get("invoice_total"), "invoice_total", errors),
         "department_id": _fk(Department, header.get("department_id"), "Department", errors, "department_id"),
         "location_id": _fk(Location, header.get("location_id"), "Location", errors, "location_id"),
+        "stock_point_id": _fk(StockPoint, header.get("stock_point_id"), "Stock point", errors, "stock_point_id"),
         "notes": (str(header.get("notes") or "").strip() or None),
     }
     if h["grn_date"] and h["grn_date"] > today():
@@ -236,6 +237,9 @@ def save_draft(grn: Grn | None, header: dict, lines: list[dict], *, user_id: int
             "tax_percent": _money(raw.get("tax_percent"), pre + "tax_percent", errors, default=ZERO),
             "warranty_months": _int(raw.get("warranty_months"), pre + "warranty_months", errors, 1, 240),
             "serials": parse_serials(raw.get("serials")) or None,
+            "part_id": _fk(Part, raw.get("part_id"), "Part", errors, pre + "part_id"),
+            "batch_no": _text(raw.get("batch_no"), 60),
+            "expiry_date": _date(raw.get("expiry_date"), pre + "expiry_date", errors),
         }
         if not ln["description"]:
             errors[pre + "description"] = "required"
@@ -259,6 +263,7 @@ def save_draft(grn: Grn | None, header: dict, lines: list[dict], *, user_id: int
                 errors[pre + "serials"] = f"{len(serials)} serial number(s) for quantity {ln['quantity']}"
             if len({s.lower() for s in serials}) != len(serials):
                 errors[pre + "serials"] = "the same serial number is listed twice"
+            ln["part_id"] = ln["batch_no"] = ln["expiry_date"] = None
         else:
             ln["serials"] = None
             ln["warranty_months"] = None
@@ -297,9 +302,23 @@ def post(grn: Grn, *, user_id: int) -> list[Asset]:
                         f"₹{grn.invoice_total:,.2f}. Correct the GRN before posting.")
     created: list[Asset] = []
     errors: dict[str, str] = {}
+    from . import stock as stock_svc
     for c in calc.lines:
         ln = c.line
         if not ln.is_asset:
+            if ln.part_id is None:
+                errors[f"line{ln.line_no}.part_id"] = f"Line {ln.line_no}: choose the spare part it is received as"
+                continue
+            if grn.stock_point_id is None:
+                errors["stock_point_id"] = "Choose the stock point that receives the consumable lines."
+                continue
+            try:
+                stock_svc.receive(ln.part, grn.stock_point, Decimal(ln.quantity), unit_cost=c.capital / ln.quantity,
+                                  batch_no=ln.batch_no, expiry_date=ln.expiry_date, grn_line_id=ln.id,
+                                  note=f"Received on {grn.number}, line {ln.line_no}")
+            except RuleError as e:
+                for f, msg in e.errors.items():
+                    errors[f"line{ln.line_no}.{f}"] = f"Line {ln.line_no}: {msg}"
             continue
         serials = ln.serials or []
         for unit in range(ln.quantity):

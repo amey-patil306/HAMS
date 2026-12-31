@@ -23,6 +23,8 @@ from ..services.common import RuleError, today
 from ..services.control import contract_visit_status
 from ._helpers import paginate
 
+from .stock import spares_context  # noqa: E402
+
 bp = Blueprint("service", __name__)
 
 
@@ -132,7 +134,7 @@ def ticket(ticket_id):
             flash(str(e), "error")
         return redirect(url_for("service.ticket", ticket_id=t.id))
     return render_template("service/ticket.html", t=t, engineers=ticket_svc.engineers_for(t.asset),
-                           fmt=ticket_svc.fmt_minutes, attachments=att_svc.for_entity("ticket", t.id))
+                           fmt=ticket_svc.fmt_minutes, attachments=att_svc.for_entity("ticket", t.id), **spares_context(ticket=t))
 
 
 # ============================================================================ PM / calibration (FR-13)
@@ -192,7 +194,7 @@ def work_order(wo_id):
             db.session.rollback()
             flash(str(e), "error")
     return render_template("service/work_order.html", wo=wo, today=today(),
-                           attachments=att_svc.for_entity("work_order", wo.id))
+                           attachments=att_svc.for_entity("work_order", wo.id), **spares_context(work_order=wo))
 
 
 @bp.route("/pm/plans")

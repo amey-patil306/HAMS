@@ -99,6 +99,8 @@ def complete(wo: WorkOrder, *, results: dict[str, str], certificate_no: str | No
     wo.completed_by_id = user_id
     wo.notes = (notes or "").strip() or None
     wo.status = "done"
+    from .stock import release_for
+    release_for(work_order=wo)
     wo.next_due = advance(wo.plan, completed_on)
     asset = wo.asset
     event(asset, EventType.WORK_ORDER, note=f"{wo.number} {wo.type_label}: {outcome.upper()}"
