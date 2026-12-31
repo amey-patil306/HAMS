@@ -40,6 +40,6 @@
     {% endif %}
   {% endfor %}
   </div>
-  <div class="btn-row"><button type="submit">Save</button><a class="btn secondary" href="{{ url_for('masters.index', kind=spec.kind) }}">Cancel</a></div>
+  <div class="btn-row form-actions"><button type="submit">Save</button><a class="btn secondary" href="{{ url_for('masters.index', kind=spec.kind) }}">Cancel</a></div>
 </form>
 {% endblock %}

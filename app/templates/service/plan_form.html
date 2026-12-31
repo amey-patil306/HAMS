@@ -27,7 +27,7 @@
   <label>Agency (calibration lab / vendor)<input name="agency" value="{{ plan.agency if plan and plan.agency }}"></label>
   <label>First due date (calendar); meter counting starts from the reading on this date<input type="date" name="start_date" value="{{ (plan.start_date if plan else today).isoformat() }}"></label>
   <label>Active<select name="active"><option value="1">Yes</option><option value="0" {{ 'selected' if plan and not plan.active }}>No</option></select></label>
-  <div class="btn-row"><button type="submit">Save</button> <a class="btn secondary" href="{{ url_for('service.plans') }}">Cancel</a></div>
+  <div class="btn-row form-actions"><button type="submit">Save</button> <a class="btn secondary" href="{{ url_for('service.plans') }}">Cancel</a></div>
   <p class="help">Work orders are created 30 days before each due date. The next due date is counted from the day the work is actually done. For meter triggers, the due date is projected from the asset's recent usage, and moves to today as soon as the meter reaches the due reading.</p>
 </form></div>
 {% endblock %}

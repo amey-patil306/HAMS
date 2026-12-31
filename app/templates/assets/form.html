@@ -51,7 +51,7 @@
     </fieldset>
     {% endif %}
   {% endfor %}
-  <div class="btn-row">
+  <div class="btn-row form-actions">
     <button type="submit">{{ 'Save changes' if asset else 'Register asset' }}</button>
     {% if not asset and can(P.LABELS_PRINT) %}<label class="check"><input type="checkbox" name="print_label" value="1" checked> Print label after saving</label>{% endif %}
     <a class="btn secondary" href="{{ url_for('assets.detail', asset_id=asset.id) if asset else url_for('assets.index') }}">Cancel</a>

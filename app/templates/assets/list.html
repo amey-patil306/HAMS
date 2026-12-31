@@ -1,8 +1,17 @@
 {% extends "base.html" %}
-{% from "_macros.html" import pager, status_pill, sort_th, select %}
+{% from "_macros.html" import pager, status_pill, sort_th, select, icon %}
 {% set title = "Assets" %}
+{% block page_subtitle %}<p>{{ "{:,}".format(page.total) }} asset{{ '' if page.total == 1 else 's' }}{% if summary %} · filtered by {{ summary }}{% endif %}</p>{% endblock %}
+{% block page_actions %}
+  {% if can(P.ASSET_EXPORT) %}
+  <a class="btn secondary" href="{{ url_for('assets.export', fmt='xlsx', **args) }}">{{ icon('download') }} Excel</a>
+  <a class="btn secondary" href="{{ url_for('assets.export', fmt='csv', **args) }}">CSV</a>
+  {% endif %}
+  {% if can(P.LABELS_PRINT) and page.total and page.total <= 500 %}<a class="btn secondary" href="{{ url_for('assets.labels', **args) }}">{{ icon('tag') }} Labels ({{ page.total }})</a>{% endif %}
+  {% if can(P.ASSET_CREATE) %}<a class="btn" href="{{ url_for('assets.create') }}">{{ icon('plus') }} Register asset</a>{% endif %}
+{% endblock %}
 {% block content %}
-<form class="box tight" method="get" data-autosubmit>
+<form class="box tight filter-box" method="get" data-autosubmit>
   <div class="row">
     <label class="grow">Search (tag, serial, name, computer{% if 'assigned_user' not in hidden %}, user{% endif %})<input name="q" value="{{ args.get('q', '') }}" autocomplete="off"></label>
     <label>Status<select name="status"><option value="">All</option><option value="active" {{ 'selected' if args.get('status') == 'active' }}>All except disposed</option>
@@ -18,16 +27,6 @@
   </div>
 </form>
 
-<div class="btn-row noprint">
-  {% if summary %}<span class="muted">Filtered by {{ summary }}.</span>{% endif %}
-  <span class="spacer"></span>
-  {% if can(P.ASSET_EXPORT) %}
-  <a class="btn secondary small" href="{{ url_for('assets.export', fmt='xlsx', **args) }}">Export to Excel</a>
-  <a class="btn secondary small" href="{{ url_for('assets.export', fmt='csv', **args) }}">Export CSV</a>
-  {% endif %}
-  {% if can(P.LABELS_PRINT) and page.total and page.total <= 500 %}<a class="btn secondary small" href="{{ url_for('assets.labels', **args) }}">Print labels ({{ page.total }})</a>{% endif %}
-  {% if can(P.ASSET_CREATE) %}<a class="btn small" href="{{ url_for('assets.create') }}">+ Register asset</a>{% endif %}
-</div>
 
 <div class="box">
   <div class="table-wrap">

@@ -57,7 +57,7 @@
   <label class="{{ 'has-error' if errors.get(p ~ 'serials') }}">Serial numbers (asset lines; one per line)<textarea name="l-{{ n }}-serials" rows="2">{{ val(ln.serials) }}</textarea>{{ field_error(errors, p ~ 'serials') }}</label>
 </div>
 {% endfor %}
-<div class="btn-row">
+<div class="btn-row form-actions">
   <button type="submit">Save draft</button>
   <a class="btn secondary" href="{{ request.path }}?rows={{ (request.args.get('rows', 3)|int) + 5 }}">More blank rows</a>
   <a class="btn secondary" href="{{ url_for('procurement.grn', grn_id=grn.id) if grn else url_for('procurement.grns') }}">Cancel</a>

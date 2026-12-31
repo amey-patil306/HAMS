@@ -32,7 +32,7 @@
     <input name="no_warranty_reason" maxlength="500" value="{{ form.get('no_warranty_reason', '') }}">{{ field_error(errors, 'no_warranty_reason') }}</label>
   {% endif %}
   <label>Remarks<textarea name="remarks" rows="2">{{ form.get('remarks', '') }}</textarea></label>
-  <div class="btn-row"><button type="submit">Record commissioning</button> <a class="btn secondary" href="{{ url_for('procurement.commissioning') }}">Cancel</a></div>
+  <div class="btn-row form-actions"><button type="submit">Record commissioning</button> <a class="btn secondary" href="{{ url_for('procurement.commissioning') }}">Cancel</a></div>
   <p class="help">If every check passes (or is not applicable), the asset is capitalised on the commissioning date and released for use. Any "Fail" is recorded and the asset stays in CWIP.</p>
 </form></div>
 {% else %}

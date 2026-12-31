@@ -102,7 +102,7 @@
 {% endblock %}
 
 <main class="content">
-  {% block page_header %}{% if title %}<div class="page-head"><h1>{{ title }}</h1></div>{% endif %}{% endblock %}
+  {% block page_header %}{% if title %}<div class="page-head"><div><h1>{{ title }}</h1>{% block page_subtitle %}{% endblock %}</div><div class="page-actions">{% block page_actions %}{% endblock %}</div></div>{% endif %}{% endblock %}
   {% block flashes %}{% with messages = get_flashed_messages(with_categories=true) %}
     {% for cat, msg in messages %}<div class="flash {{ cat if cat != 'message' else 'info' }}" role="alert">{{ icon({'success': 'ok', 'error': 'alert', 'warning': 'alert'}.get(cat, 'info')) }}<span>{{ msg }}</span></div>{% endfor %}
   {% endwith %}{% endblock %}
