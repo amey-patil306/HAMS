@@ -24,6 +24,10 @@
         {% for d in departments %}<option value="{{ d.id }}" {{ 'selected' if d.id in cur_depts }}>{{ d.name }}</option>{% endfor %}</select>
       <span class="help" data-dept-hint>Department In-charge and Floor Staff see only the departments chosen here. Hold Ctrl to choose several.</span>
       {{ field_error(errors, 'department_ids') }}</label>
+    {% set cur_skills = v.get('skills', (user.skills or []) if user else []) %}
+    <div class="span-all"><label>Skills / certifications</label>
+      <div class="checks">{% for sk in skill_catalogue() %}<label class="check"><input type="checkbox" name="skills" value="{{ sk }}" {{ 'checked' if sk in cur_skills }}> {{ sk }}</label>{% endfor %}</div>
+      <span class="help">Engineers are assigned work on equipment only if they hold every skill its category needs.</span></div>
   </div>
   {% if not user %}<p class="help">A one-time password is generated and shown once after saving. The person must change it at first sign-in.</p>{% endif %}
   <div class="btn-row"><button type="submit">Save</button><a class="btn secondary" href="{{ url_for('admin.users') }}">Cancel</a></div>

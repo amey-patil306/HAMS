@@ -61,7 +61,8 @@ def _user_form(user: User | None) -> tuple[dict, dict]:
     f = request.form
     values = {"username": f.get("username", "").strip(), "full_name": " ".join(f.get("full_name", "").split()),
               "email": f.get("email", "").strip() or None, "phone": f.get("phone", "").strip() or None,
-              "role": f.get("role", ""), "department_ids": [int(x) for x in f.getlist("department_ids") if x.isdigit()]}
+              "role": f.get("role", ""), "department_ids": [int(x) for x in f.getlist("department_ids") if x.isdigit()],
+              "skills": [x for x in f.getlist("skills") if x in set(settings.skill_catalogue())]}
     errors = {}
     if user is None:
         u = values["username"]
@@ -86,7 +87,7 @@ def _user_form(user: User | None) -> tuple[dict, dict]:
 
 
 def _apply(user: User, values: dict):
-    for k in ("full_name", "email", "phone", "role"):
+    for k in ("full_name", "email", "phone", "role", "skills"):
         setattr(user, k, values[k])
     depts = db.session.execute(select(Department).where(Department.id.in_(values["department_ids"]))).scalars().all()
     user.departments = list(depts)

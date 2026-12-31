@@ -33,17 +33,29 @@ def pumps(world, db):
 def test_ticket_puts_asset_under_maintenance_and_back(world, db, pumps):
     a = pumps["assets"][0]
     staff, biomed = world["users"][Role.STAFF], world["users"][Role.BIOMED]
+    incharge = world["users"][Role.INCHARGE]
     t = tk.create(a, problem="Occlusion alarm keeps sounding", priority="high", user_id=staff.id)
-    assert a.status == AssetStatus.UNDER_MAINTENANCE.value
+    assert a.status == AssetStatus.UNDER_MAINTENANCE.value and t.status == "open"
+    with pytest.raises(RuleError, match="approved"):
+        tk.assign(t, engineer_id=biomed.id, vendor=None)
+    tk.approve(t, user=incharge)
     tk.assign(t, engineer_id=biomed.id, vendor=None)
     tk.start(t)
-    tk.resolve(t, work_done="Cleaned sensor", parts=None, cost="0")
+    tk.resolve(t, work_done="Cleaned sensor", parts=None, cost="0", user_id=biomed.id)
     assert a.status == AssetStatus.IN_USE.value
     assert t.response_minutes is not None and t.repair_minutes is not None
     with pytest.raises(RuleError):
-        tk.confirm(t, user=biomed, satisfied=True)  # only the reporter confirms
+        tk.confirm(t, user=biomed, satisfied=True)  # only the reporter (or their in-charge) confirms
     tk.confirm(t, user=staff, satisfied=True)
-    assert t.status == "closed" and t.reporter_confirmed
+    assert t.status == "resolved" and t.reporter_confirmed  # waits for QA and the supervisor
+    if tk.qa_required(t):
+        with pytest.raises(RuleError, match="QA"):
+            tk.close(t, user=incharge)
+        tk.qa_verify(t, user=world["users"][Role.QA], passed=True)
+    tk.close(t, user=incharge)
+    assert t.status == "closed" and t.closed_by_id == incharge.id
+    roles = [s.role for s in tk.signoffs(t)]
+    assert roles[0] == "technician" and roles[-1] == "supervisor" and "custodian" in roles
 
 
 def test_ticket_refuses_secrets_and_short_problem(world, db, pumps):
@@ -58,7 +70,8 @@ def test_out_of_service_stays_after_ticket_resolves(world, db, pumps):
     a = pumps["assets"][0]
     t = tk.create(a, problem="Door latch broken", priority="high", user_id=None)
     asset_svc.change_status(a, "out_of_service", note="unsafe")
-    tk.resolve(t, work_done="Ordered spare", parts=None, cost=None)
+    tk.approve(t, user=world["users"][Role.PLANNER])
+    tk.resolve(t, work_done="Ordered spare", parts=None, cost=None, user_id=world["users"][Role.BIOMED].id)
     assert a.status == AssetStatus.OUT_OF_SERVICE.value
 
 

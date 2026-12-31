@@ -8,6 +8,7 @@
     {{ csrf() }}
     {% if scanned %}<input type="hidden" name="scanned" value="1">{% endif %}
     <label>What is wrong?<textarea name="problem" rows="3" required minlength="5" autofocus placeholder="e.g. Display blank, alarm keeps beeping"></textarea></label>
+    {% if symptoms %}<label>What do you see? (optional)<select name="symptom_id"><option value="">— choose if it fits —</option>{% for c in symptoms %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>{% endif %}
     <label>How urgent?
       <select name="priority">{% for p in priorities %}<option value="{{ p.value }}" {{ 'selected' if p.value == 'medium' }}>{{ p.label }}</option>{% endfor %}</select></label>
     <label>Photo (optional)<input type="file" name="photo" accept="image/jpeg,image/png" capture="environment"></label>

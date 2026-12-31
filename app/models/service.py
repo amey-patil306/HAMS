@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import JSON, Boolean, Column, Date, ForeignKey, Index, Integer, Numeric, String, Table, Text
+from sqlalchemy import JSON, Boolean, Column, Date, ForeignKey, Index, Integer, Numeric, String, Table, Text, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from ..extensions import db
@@ -42,9 +42,39 @@ class Ticket(TimestampMixin, db.Model):
     work_order_id: Mapped[int | None] = mapped_column(ForeignKey("work_order.id"))
     incident_id: Mapped[int | None] = mapped_column(ForeignKey("incident.id"))
 
+    # EAMS FRS FR-7.1 approval and QA gates
+    approved_by_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    approved_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    qa_by_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    qa_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    closed_by_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    # FR-4.4 SLA: tier and deadlines fixed when the ticket is raised; waiting time extends resolution
+    sla_tier: Mapped[str | None] = mapped_column(String(10))
+    response_due_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    resolve_due_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    paused_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    escalation_level: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    escalated_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    # FR-4.3 / FR-4.5 codes and root-cause analysis
+    symptom_id: Mapped[int | None] = mapped_column(ForeignKey("failure_code.id"))
+    failure_mode_id: Mapped[int | None] = mapped_column(ForeignKey("failure_code.id"))
+    cause_id: Mapped[int | None] = mapped_column(ForeignKey("failure_code.id"))
+    remedy_id: Mapped[int | None] = mapped_column(ForeignKey("failure_code.id"))
+    five_whys: Mapped[list | None] = mapped_column(JSON)
+    fishbone: Mapped[dict | None] = mapped_column(JSON)
+    capa_reference: Mapped[str | None] = mapped_column(String(100))
+
     asset = relationship("Asset")
     reported_by = relationship("User", foreign_keys=[reported_by_id])
     assigned_to = relationship("User", foreign_keys=[assigned_to_id])
+    approved_by = relationship("User", foreign_keys=[approved_by_id])
+    qa_by = relationship("User", foreign_keys=[qa_by_id])
+    closed_by = relationship("User", foreign_keys=[closed_by_id])
+    incident = relationship("Incident", foreign_keys=[incident_id])
+    symptom = relationship("FailureCode", foreign_keys=[symptom_id])
+    failure_mode = relationship("FailureCode", foreign_keys=[failure_mode_id])
+    cause = relationship("FailureCode", foreign_keys=[cause_id])
+    remedy = relationship("FailureCode", foreign_keys=[remedy_id])
 
     @property
     def status_enum(self) -> TicketStatus:
@@ -66,6 +96,10 @@ class Ticket(TimestampMixin, db.Model):
             return None
         start = self.started_at or self.opened_at
         return int((self.resolved_at - start).total_seconds() // 60)
+
+    @property
+    def is_emergency(self) -> bool:
+        return self.priority == Priority.CRITICAL.value
 
     @property
     def downtime_minutes(self) -> int | None:
@@ -248,3 +282,56 @@ class IncidentAsset(db.Model):
 UNIT_ACTIONS = {"inspected_ok": "Inspected – not affected / OK", "repaired": "Corrected / repaired (field fix)",
                 "replaced": "Replaced by manufacturer", "removed": "Removed from use",
                 "out_of_service": "Marked out of service (pending fix)"}
+
+
+class FailureCode(TimestampMixin, db.Model):
+    """FR-4.3 / FR-4.5 controlled codes: symptoms (what the user saw), failure modes (how it
+    failed), causes (why) and remedies (what fixed it)."""
+    __tablename__ = "failure_code"
+    __audit__ = True
+    __audit_exclude__ = {"updated_at"}
+    __audit_label__ = "name"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(15), nullable=False)  # symptom / failure_mode / cause / remedy
+    code: Mapped[str] = mapped_column(String(20), nullable=False)
+    name: Mapped[str] = mapped_column(String(200), nullable=False)
+    asset_class: Mapped[str | None] = mapped_column(String(20))   # blank = any
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    merged_into_id: Mapped[int | None] = mapped_column(Integer)
+    __table_args__ = (Index("uq_failure_code_kind_code_ci", "kind", text("lower(code)"), unique=True),)
+
+    @property
+    def label(self) -> str:
+        return f"{self.code} — {self.name}"
+
+    def __str__(self) -> str:
+        return self.label
+
+
+FAILURE_CODE_KINDS = {"symptom": "Symptom", "failure_mode": "Failure mode", "cause": "Cause", "remedy": "Remedy"}
+
+
+class Signoff(db.Model):
+    """FR-7.3 digital sign-off: who signed which step of a job, when and from where."""
+    __tablename__ = "signoff"
+    __audit__ = True
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entity_type: Mapped[str] = mapped_column(String(20), nullable=False)   # ticket / work_order
+    entity_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    role: Mapped[str] = mapped_column(String(20), nullable=False)          # technician / qa / custodian / supervisor
+    user_id: Mapped[int] = mapped_column(ForeignKey("app_user.id"), nullable=False)
+    signed_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow)
+    statement: Mapped[str] = mapped_column(Text, nullable=False)
+    ip: Mapped[str | None] = mapped_column(String(64))
+
+    user = relationship("User")
+    __table_args__ = (Index("ix_signoff_entity", "entity_type", "entity_id"),)
+
+    ROLE_LABELS = {"technician": "Technician", "qa": "QA verification", "custodian": "Custodian / user",
+                   "supervisor": "Supervisor"}
+
+    @property
+    def role_label(self) -> str:
+        return self.ROLE_LABELS.get(self.role, self.role)

@@ -1,8 +1,11 @@
 {% extends "base.html" %}
 {% from "_macros.html" import pager, tabs, prio %}
-{% set title = "Breakdown tickets" %}
+{% set title = "Breakdown work orders" %}
 {% block content %}
-{{ tabs([('active', 'Active'), ('mine', 'Assigned to me'), ('confirm', 'Waiting for my confirmation'), ('all', 'All')], show, 'service.tickets') }}
+{% set tab_items = [('active', 'Active'), ('mine', 'Assigned to me'), ('breached', 'SLA escalated')] %}
+{% if can(P.TICKET_APPROVE) %}{% set tab_items = tab_items + [('approve', 'Awaiting approval'), ('close', 'Ready to close')] %}{% endif %}
+{% if can(P.QA_VERIFY) %}{% set tab_items = tab_items + [('qa', 'Awaiting QA')] %}{% endif %}
+{{ tabs(tab_items + [('confirm', 'Waiting for my confirmation'), ('all', 'All')], show, 'service.tickets') }}
 <form class="filters" method="get">
   <input type="hidden" name="show" value="{{ show }}">
   <input name="q" value="{{ q }}" placeholder="Ticket no., tag, asset, problem">
@@ -12,15 +15,21 @@
 <p class="help">To report a fault, scan the asset label or open the asset and choose <b>Report a fault</b>.</p>
 <div class="box"><div class="table-wrap">
 <table class="compact">
-  <tr><th>Ticket</th><th>Asset</th><th>Department</th><th>Problem</th><th>Priority</th><th>Status</th><th>Assigned</th><th>Opened</th><th>Downtime</th></tr>
+  <tr><th>Ticket</th><th>Asset</th><th>Department</th><th>Problem</th><th>Priority</th><th>Status</th><th>Assigned</th><th>Opened</th><th>SLA</th><th>Downtime</th></tr>
   {% for t in page.items %}
   <tr><td><a href="{{ url_for('service.ticket', ticket_id=t.id) }}">{{ t.number }}</a></td>
     <td><a href="{{ url_for('assets.detail', asset_id=t.asset.id) }}">{{ t.asset.tag }}</a><div class="small muted">{{ t.asset.name }}</div></td>
     <td>{{ t.asset.department.name if t.asset.department }}</td>
     <td>{{ t.problem|truncate(80) }}</td><td>{{ prio(t.priority) }}</td><td>{{ t.status_enum.label }}</td>
     <td>{{ t.assigned_to.full_name if t.assigned_to else (t.vendor or '') }}</td>
-    <td class="nowrap">{{ t.opened_at|dt }}</td><td class="nowrap">{{ fmt(t.downtime_minutes) }}</td></tr>
-  {% else %}<tr><td colspan="9" class="muted">No tickets.</td></tr>{% endfor %}
+    <td class="nowrap">{{ t.opened_at|dt }}</td>
+    <td class="nowrap">{% if t.status_enum.active %}{% set rc = sla.response_clock(t) %}{% set sc = sla.resolution_clock(t) %}
+      {% if rc.state == 'breached' or sc.state == 'breached' %}<span class="pill reject">Breached{% if t.escalation_level %} · L{{ t.escalation_level }}{% endif %}</span>
+      {% elif sc.state == 'paused' %}<span class="pill unchanged">Paused</span>
+      {% elif sc.minutes_left is not none %}<span class="pill {{ 'change' if sc.state == 'at_risk' or rc.state == 'at_risk' else 'ok' }}">{{ fmt(sc.minutes_left) }}</span>{% endif %}
+    {% endif %}</td>
+    <td class="nowrap">{{ fmt(t.downtime_minutes) }}</td></tr>
+  {% else %}<tr><td colspan="10" class="muted">No work orders.</td></tr>{% endfor %}
 </table></div>
 {{ pager(page) }}</div>
 {% endblock %}

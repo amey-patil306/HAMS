@@ -84,6 +84,26 @@ def compute(user) -> list[Alert]:
                              f"{tk.number} open for {age_h // 24}d {age_h % 24}h — {tk.asset.tag}", tk.problem[:100],
                              url_for("service.ticket", ticket_id=tk.id), None, dept(tk.asset), esc))
 
+    # EAMS FR-7.1 / FR-4.4: approvals, QA and SLA escalations
+    from .tickets import qa_required
+    if can(P.TICKET_APPROVE):
+        for tk in db.session.execute(select(Ticket).where(Ticket.asset_id.in_(visible), Ticket.approved_at.is_(None),
+                                                          Ticket.status.in_(ACTIVE)).order_by(Ticket.opened_at)).scalars():
+            out.append(Alert(f"approve:{tk.id}", "Approval", "critical" if tk.priority == "critical" else "medium",
+                             f"Approve {tk.number} — {tk.asset.tag}", tk.problem[:100],
+                             url_for("service.ticket", ticket_id=tk.id), None, dept(tk.asset)))
+        for tk in db.session.execute(select(Ticket).where(Ticket.asset_id.in_(visible), Ticket.status.in_(ACTIVE),
+                                                          Ticket.escalation_level >= 2)).scalars():
+            out.append(Alert(f"sla:{tk.id}:{tk.escalation_level}", "SLA", "critical",
+                             f"{tk.number} past its resolution time (escalation level {tk.escalation_level}) — {tk.asset.tag}",
+                             tk.problem[:100], url_for("service.ticket", ticket_id=tk.id), None, dept(tk.asset), True))
+    if can(P.QA_VERIFY):
+        for tk in db.session.execute(select(Ticket).where(Ticket.asset_id.in_(visible),
+                                                          Ticket.status == "resolved")).scalars():
+            if qa_required(tk):
+                out.append(Alert(f"qa:{tk.id}", "QA", "high", f"QA verification needed: {tk.number} — {tk.asset.tag}",
+                                 tk.problem[:100], url_for("service.ticket", ticket_id=tk.id), None, dept(tk.asset)))
+
     # Open recalls / safety incidents with units still pending
     if can(P.SERVICE_VIEW) or can(P.INCIDENT_MANAGE):
         from .incidents import pending

@@ -1,54 +1,145 @@
 {% extends "base.html" %}
 {% from "_macros.html" import csrf, prio, status_pill %}
-{% set title = "Ticket " ~ t.number %}
+{% set title = "Work order " ~ t.number %}
+{% macro clock(c, label) %}
+  {% if c.state == 'none' %}—
+  {% elif c.state == 'met' %}<span class="pill ok">Met</span> <span class="small muted">due {{ c.due|dt }}</span>
+  {% elif c.state == 'breached' %}<span class="pill reject">Breached</span> <span class="small muted">due {{ c.due|dt }}{% if c.minutes_left is not none %} · {{ fmt(-c.minutes_left) }} over{% endif %}</span>
+  {% elif c.state == 'paused' %}<span class="pill unchanged">Paused</span> <span class="small muted">waiting for parts / vendor</span>
+  {% else %}<span class="pill {{ 'change' if c.state == 'at_risk' else 'in_store' }}">{{ fmt(c.minutes_left) }} left</span> <span class="small muted">due {{ c.due|dt }}</span>{% endif %}
+{% endmacro %}
 {% block content %}
+{% set steps = [('open', 'Requested'), ('approved', 'Approved'), ('assigned', 'Assigned'), ('in_progress', 'In progress'), ('waiting', 'Pending parts / vendor'), ('resolved', 'Completed'), ('qa_verified', 'QA verified'), ('closed', 'Closed')] %}
+{% set order = steps|map(attribute=0)|list %}
+{% set cur = order.index(t.status) %}
+<ol class="lifecycle" aria-label="Work order lifecycle">
+  {% for key, label in steps %}{% if not (key == 'waiting' and t.status != 'waiting') and not (key == 'qa_verified' and not qa_required and t.status != 'qa_verified') %}
+  <li class="{{ 'done' if loop.index0 < cur else ('current' if loop.index0 == cur else '') }}">{{ label }}</li>{% endif %}{% endfor %}
+</ol>
+{% if t.escalation_level %}<div class="alarm" role="alert">SLA escalation level {{ t.escalation_level }}{% if t.escalated_at %} since {{ t.escalated_at|dt }}{% endif %} —
+  {{ {1: 'response time missed', 2: 'resolution time missed; supervisors alerted', 3: 'twice the resolution time missed; System Admin alerted'}[t.escalation_level] }}.</div>{% endif %}
+{% if t.is_emergency and not t.approved_at and t.status != 'closed' %}<div class="notice">Emergency (Critical) work may proceed before approval. A supervisor must approve it before it can be closed.</div>{% endif %}
+
 <div class="two-col">
 <div>
   <div class="box tight">
-    <h3>{{ t.number }} {{ prio(t.priority) }} <span class="pill">{{ t.status_enum.label }}</span></h3>
+    <h3>{{ t.number }} {{ prio(t.priority) }} <span class="pill">{{ t.status_enum.label }}</span>{% if t.sla_tier %} <span class="pill">SLA tier {{ t.sla_tier }}</span>{% endif %}</h3>
     <table class="kv compact">
       <tr><th>Asset</th><td><a href="{{ url_for('assets.detail', asset_id=t.asset.id) }}">{{ t.asset.tag }}</a> — {{ t.asset.name }} {{ status_pill(t.asset.status) }}</td></tr>
       <tr><th>Department</th><td>{{ t.asset.department.name if t.asset.department }}{% if t.asset.location %} · {{ t.asset.location.name }}{% endif %}</td></tr>
-      <tr><th>Problem</th><td>{{ t.problem }}</td></tr>
+      <tr><th>Problem</th><td>{{ t.problem }}{% if t.symptom %}<div class="small">Symptom: {{ t.symptom.label }}</div>{% endif %}</td></tr>
       <tr><th>Reported by</th><td>{{ t.reported_by.full_name if t.reported_by else 'System' }} on {{ t.opened_at|dt }}{% if t.source == 'pm_fail' %} (failed PM / calibration){% elif t.source == 'scan' %} (from scan){% endif %}</td></tr>
+      <tr><th>Approved</th><td>{% if t.approved_at %}{{ t.approved_by.full_name if t.approved_by else 'Automatically' }} · {{ t.approved_at|dt }}{% else %}<span class="muted">Not yet</span>{% endif %}</td></tr>
       <tr><th>Assigned</th><td>{{ t.assigned_to.full_name if t.assigned_to else '' }}{% if t.vendor %} · Vendor: {{ t.vendor }}{% endif %}{% if t.assigned_at %} <span class="muted small">({{ t.assigned_at|dt }})</span>{% endif %}</td></tr>
-      <tr><th>Response time</th><td>{{ fmt(t.response_minutes) or '—' }}</td></tr>
-      <tr><th>Repair time</th><td>{{ fmt(t.repair_minutes) or '—' }}</td></tr>
+      <tr><th>Response (work started)</th><td>{{ clock(response, 'Response') }}</td></tr>
+      <tr><th>Resolution</th><td>{{ clock(resolution, 'Resolution') }}{% if t.paused_minutes %} <span class="small muted">({{ fmt(t.paused_minutes) }} paused)</span>{% endif %}</td></tr>
       <tr><th>Downtime</th><td>{{ fmt(t.downtime_minutes) }}</td></tr>
-      {% if t.parts %}<tr><th>Parts</th><td>{{ t.parts }}</td></tr>{% endif %}
-      {% if t.cost is not none and can(P.FINANCE_VIEW) %}<tr><th>Cost</th><td>{{ t.cost|money }}</td></tr>{% endif %}
-      {% if t.closed_at %}<tr><th>Closed</th><td>{{ t.closed_at|dt }}{% if t.reporter_confirmed %} · confirmed by reporter{% endif %}</td></tr>{% endif %}
+      {% if t.parts %}<tr><th>Parts (notes)</th><td>{{ t.parts }}</td></tr>{% endif %}
+      {% if t.cost is not none and can(P.FINANCE_VIEW) %}<tr><th>Other cost</th><td>{{ t.cost|money }}</td></tr>{% endif %}
+      {% if t.qa_at %}<tr><th>QA verified</th><td>{{ t.qa_by.full_name if t.qa_by }} · {{ t.qa_at|dt }}</td></tr>{% endif %}
+      {% if t.closed_at %}<tr><th>Closed</th><td>{{ t.closed_at|dt }}{% if t.closed_by %} by {{ t.closed_by.full_name }}{% endif %}{% if t.reporter_confirmed %} · confirmed by custodian{% endif %}</td></tr>{% endif %}
     </table>
   </div>
+
+  <div class="box tight"><h3>Sign-offs</h3>
+    <table class="compact">
+      <tr><th>Step</th><th>Signed by</th><th>When</th><th>Statement</th></tr>
+      {% for s in signoffs %}<tr><td>{{ s.role_label }}</td><td>{{ s.user.full_name }}</td><td class="nowrap">{{ s.signed_at|dt }}</td><td class="small">{{ s.statement }}</td></tr>
+      {% else %}<tr><td colspan="4" class="muted">None yet. Technician signs on completion{% if qa_required %}, QA verifies{% endif %}, the custodian confirms and a supervisor closes.</td></tr>{% endfor %}
+    </table></div>
+
+  {% if t.failure_mode or t.cause or t.remedy or t.five_whys or t.fishbone or t.capa_reference or t.incident_id %}
+  <div class="box tight"><h3>Root cause analysis</h3><table class="kv compact">
+    {% if t.failure_mode %}<tr><th>Failure mode</th><td>{{ t.failure_mode.label }}</td></tr>{% endif %}
+    {% if t.cause %}<tr><th>Cause</th><td>{{ t.cause.label }}</td></tr>{% endif %}
+    {% if t.remedy %}<tr><th>Remedy</th><td>{{ t.remedy.label }}</td></tr>{% endif %}
+    {% if t.five_whys %}<tr><th>5 Whys</th><td><ol class="small">{% for w in t.five_whys if w %}<li>{{ w }}</li>{% endfor %}</ol></td></tr>{% endif %}
+    {% if t.fishbone %}<tr><th>Fishbone</th><td class="small">{% for k, label in fishbone.items() if t.fishbone.get(k) %}<div><b>{{ label }}:</b> {{ t.fishbone[k] }}</div>{% endfor %}</td></tr>{% endif %}
+    {% if t.capa_reference or t.incident %}<tr><th>CAPA</th><td>{{ t.capa_reference or '' }}{% if t.incident %} <a href="{{ url_for('service.incident', incident_id=t.incident.id) }}">{{ t.incident.number }}</a> — {{ t.incident.title }}{% endif %}</td></tr>{% endif %}
+  </table></div>{% endif %}
+
   {% if t.work_done %}<div class="box tight"><h3>Work log</h3><pre class="log">{{ t.work_done }}</pre></div>{% endif %}
   {% set att_entity_type = 'ticket' %}{% set att_entity_id = t.id %}{% set att_default_kind = 'report' %}
   {% include "_attachments.html" %}
 </div>
+
 <div class="actions-panel">
-  {% if can(P.TICKET_MANAGE) and t.status_enum.active %}
-  <details open><summary>Assign</summary><div>
+  {% if t.status == 'open' and can(P.TICKET_APPROVE) %}
+  <details open><summary>Approve request</summary><div>
+    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="approve">
+      <label>Note (optional)<input name="note" maxlength="300"></label>
+      <div class="btn-row"><button type="submit">Approve</button></div></form>
+    <form method="post" data-confirm="Reject this request?">{{ csrf() }}<input type="hidden" name="action" value="reject">
+      <label>Reason for rejecting<input name="note" required minlength="3" maxlength="300"></label>
+      <div class="btn-row"><button type="submit" class="danger">Reject</button></div></form></div></details>
+  {% elif t.status_enum.active and not t.approved_at and can(P.TICKET_APPROVE) %}
+  <details><summary>Approve (emergency work in progress)</summary><div>
+    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="approve"><div class="btn-row"><button type="submit">Approve</button></div></form></div></details>
+  {% endif %}
+
+  {% if can(P.TICKET_MANAGE) and t.status_enum.active and (t.approved_at or t.is_emergency) %}
+  <details {{ 'open' if t.status in ('approved', 'open') }}><summary>Assign</summary><div>
     <form method="post">{{ csrf() }}<input type="hidden" name="action" value="assign">
-      <label>Engineer<select name="engineer_id"><option value="">— vendor only —</option>{% for e in engineers %}<option value="{{ e.id }}" {{ 'selected' if e.id == t.assigned_to_id }}>{{ e.full_name }}</option>{% endfor %}</select></label>
+      <label>Engineer<select name="engineer_id"><option value="">— vendor only —</option>{% for e in engineers %}<option value="{{ e.id }}" {{ 'selected' if e.id == t.assigned_to_id }}{{ ' disabled' if skill_gaps[e.id] }}>{{ e.full_name }}{% if skill_gaps[e.id] %} (lacks {{ skill_gaps[e.id]|join(', ') }}){% endif %}</option>{% endfor %}</select></label>
       <label>Vendor (if sent out)<input name="vendor" value="{{ t.vendor or '' }}" maxlength="200"></label>
       <div class="btn-row"><button type="submit">Assign</button></div></form></div></details>
-  <details><summary>Work</summary><div class="btn-row">
-    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="start"><button type="submit" class="secondary">Start work</button></form>
-    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="wait"><input name="note" placeholder="Waiting for…" required><button type="submit" class="secondary">Waiting for spare / vendor</button></form>
+  {% if t.assigned_to_id or t.vendor %}
+  <details {{ 'open' if t.status in ('assigned', 'waiting') }}><summary>Work</summary><div class="btn-row">
+    {% if t.status != 'in_progress' %}<form method="post">{{ csrf() }}<input type="hidden" name="action" value="start"><button type="submit" class="secondary">{{ 'Resume work' if t.status == 'waiting' else 'Start work' }}</button></form>{% endif %}
+    {% if t.status in ('in_progress', 'assigned') %}<form method="post">{{ csrf() }}<input type="hidden" name="action" value="wait"><input name="note" placeholder="Waiting for…" required><button type="submit" class="secondary">Pending parts / vendor</button></form>{% endif %}
   </div></details>
-  <details open><summary>Resolve</summary><div>
+  <details {{ 'open' if t.status == 'in_progress' }}><summary>Complete (technician sign-off)</summary><div>
     <form method="post">{{ csrf() }}<input type="hidden" name="action" value="resolve">
       <label>Work done<textarea name="work_done" rows="3" required minlength="3"></textarea></label>
-      <label>Parts used<input name="parts" maxlength="500"></label>
-      {% if can(P.FINANCE_VIEW) or can(P.TICKET_MANAGE) %}<label>Cost (₹)<input name="cost" inputmode="decimal"></label>{% endif %}
-      <div class="btn-row"><button type="submit">Mark resolved</button></div>
-      <p class="help">The reporter then confirms the fix before the ticket closes.</p></form></div></details>
+      {% if codes.failure_mode %}<label>Failure mode{% if qa_required %} (required){% endif %}<select name="failure_mode_id" {{ 'required' if qa_required }}><option value="">—</option>{% for c in codes.failure_mode %}<option value="{{ c.id }}" {{ 'selected' if c.id == t.failure_mode_id }}>{{ c.label }}</option>{% endfor %}</select></label>{% endif %}
+      {% if codes.cause %}<label>Cause<select name="cause_id"><option value="">—</option>{% for c in codes.cause %}<option value="{{ c.id }}" {{ 'selected' if c.id == t.cause_id }}>{{ c.label }}</option>{% endfor %}</select></label>{% endif %}
+      {% if codes.remedy %}<label>Remedy<select name="remedy_id"><option value="">—</option>{% for c in codes.remedy %}<option value="{{ c.id }}" {{ 'selected' if c.id == t.remedy_id }}>{{ c.label }}</option>{% endfor %}</select></label>{% endif %}
+      <label>Parts used (notes; issue spares below)<input name="parts" maxlength="500"></label>
+      {% if can(P.FINANCE_VIEW) or can(P.TICKET_MANAGE) %}<label>Other cost, e.g. vendor charges (₹)<input name="cost" inputmode="decimal"></label>{% endif %}
+      <div class="btn-row"><button type="submit">Complete and sign</button></div>
+      <p class="help">You sign: "I completed this work and the equipment was tested and working."{% if qa_required %} A QA engineer then verifies it.{% endif %}</p></form></div></details>
   {% endif %}
-  {% if t.status == 'resolved' and (t.reported_by_id == current_user.id or current_user.role == 'admin' or not t.reported_by_id) %}
-  <details open><summary>Confirm the fix</summary><div>
-    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="confirm"><div class="btn-row"><button type="submit">Working — close ticket</button></div></form>
+  {% endif %}
+
+  {% if t.status == 'resolved' and qa_required and can(P.QA_VERIFY) %}
+  <details open><summary>QA verification</summary><div>
+    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="qa_pass">
+      <label>Note (optional)<input name="note" maxlength="300"></label>
+      <div class="btn-row"><button type="submit">Verified — safe to use</button></div></form>
+    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="qa_fail">
+      <label>What failed QA?<input name="note" required minlength="3" maxlength="300"></label>
+      <div class="btn-row"><button type="submit" class="danger">Send back for rework</button></div></form></div></details>
+  {% elif t.status == 'resolved' and qa_required %}<p class="notice">Completed. Waiting for QA verification.</p>{% endif %}
+
+  {% if t.status in ('resolved', 'qa_verified') and custodian and not t.reporter_confirmed %}
+  <details open><summary>Confirm the fix (custodian)</summary><div>
+    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="confirm"><div class="btn-row"><button type="submit">Working — confirm</button></div></form>
     <form method="post">{{ csrf() }}<input type="hidden" name="action" value="reopen"><label>Still not working?<input name="note" required minlength="3"></label><div class="btn-row"><button type="submit" class="danger">Re-open</button></div></form>
   </div></details>
-  {% elif t.status == 'resolved' %}<p class="notice">Resolved. Waiting for {{ t.reported_by.full_name }} to confirm.</p>{% endif %}
+  {% elif t.status in ('resolved', 'qa_verified') and not t.reporter_confirmed and t.reported_by %}<p class="notice">Waiting for {{ t.reported_by.full_name }} to confirm the fix.</p>{% endif %}
+
+  {% if t.status in ('resolved', 'qa_verified') and can(P.TICKET_APPROVE) %}
+  <details open><summary>Close (supervisor sign-off)</summary><div>
+    {% if closable[0] %}
+    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="close">
+      {% if t.reported_by_id and not t.reporter_confirmed %}<label>Reason for closing without the reporter's confirmation<input name="note" required minlength="5" maxlength="300"></label>{% endif %}
+      <div class="btn-row"><button type="submit">Close work order</button></div>
+      <p class="help">You sign: "I reviewed this work order and approve its closure."</p></form>
+    {% else %}<p class="small muted">{{ closable[1] }}</p>{% endif %}
+  </div></details>
+  {% endif %}
+
+  {% if (can(P.TICKET_MANAGE) or can(P.QA_VERIFY)) and t.status != 'closed' %}
+  <details><summary>Root cause analysis (5-Why, fishbone, CAPA)</summary><div>
+    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="rca">
+      {% for kind, lbl in (('failure_mode', 'Failure mode'), ('cause', 'Cause'), ('remedy', 'Remedy')) %}{% if codes[kind] %}
+      <label>{{ lbl }}<select name="{{ kind }}_id"><option value="">—</option>{% for c in codes[kind] %}<option value="{{ c.id }}" {{ 'selected' if c.id == t[kind ~ '_id'] }}>{{ c.label }}</option>{% endfor %}</select></label>{% endif %}{% endfor %}
+      {% for i in range(1, 6) %}<label>Why {{ i }}?<input name="why{{ i }}" maxlength="300" value="{{ (t.five_whys or [])[i - 1] if (t.five_whys or [])|length >= i else '' }}"></label>{% endfor %}
+      {% for k, label in fishbone.items() %}<label>{{ label }}<input name="fb_{{ k }}" maxlength="300" value="{{ (t.fishbone or {}).get(k, '') }}"></label>{% endfor %}
+      <label>CAPA reference<input name="capa_reference" maxlength="100" value="{{ t.capa_reference or '' }}"></label>
+      <label>Linked incident / CAPA record<select name="incident_id"><option value="">—</option>{% for i in incidents %}<option value="{{ i.id }}" {{ 'selected' if i.id == t.incident_id }}>{{ i.number }} — {{ i.title }}</option>{% endfor %}</select></label>
+      <div class="btn-row"><button type="submit">Save analysis</button></div></form></div></details>
+  {% endif %}
 </div>
 </div>
 {% include "stock/_spares.html" %}

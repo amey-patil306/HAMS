@@ -270,7 +270,7 @@ def spares_context(*, ticket: Ticket | None = None, work_order: WorkOrder | None
         "reservations": svc.reservations_for(ticket=ticket, work_order=work_order),
         "cost": svc.spares_cost(moves), "parts": svc.options_parts(), "points": svc.options_points(),
         "fmt_qty": svc.fmt_qty,
-        "open": (ticket.status not in ("resolved", "closed")) if ticket else (work_order.status == "open"),
+        "open": (ticket.status not in ("resolved", "qa_verified", "closed")) if ticket else (work_order.status == "open"),
     }}
 
 

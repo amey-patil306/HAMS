@@ -217,7 +217,7 @@ def _target(ticket: Ticket | None, work_order: WorkOrder | None):
     if bool(ticket) == bool(work_order):
         raise RuleError("Issue against exactly one ticket or work order.")
     obj = ticket or work_order
-    if ticket is not None and ticket.status in ("resolved", "closed"):
+    if ticket is not None and ticket.status in ("resolved", "qa_verified", "closed"):
         raise RuleError(f"{ticket.number} is {ticket.status}; spares can no longer be issued to it.")
     if work_order is not None and work_order.status != "open":
         raise RuleError(f"{work_order.number} is {work_order.status}; spares can no longer be issued to it.")

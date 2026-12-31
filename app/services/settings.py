@@ -33,6 +33,15 @@ DEFINITIONS = [
     SettingDef("not_seen_days", "Flag assets not seen for (days)", "180"),
     SettingDef("escalation_days", "Escalate overdue critical items to the department head after (days)", "7",
                "FR-19: applies to overdue PM / calibration and open tickets on High-criticality equipment."),
+    SettingDef("sla_matrix", "SLA by criticality: response and resolution (minutes)",
+               "High: 30, 480\nMedium: 120, 1440\nLow: 480, 4320",
+               "EAMS FR-4.4. One line per tier: <tier>: <response minutes>, <resolution minutes>. A Critical-priority "
+               "fault always uses the High tier. Time spent waiting for parts / vendor does not count.", multiline=True),
+    SettingDef("qa_verification", "QA verification before closing a work order", "high",
+               "all = every breakdown; high = High-criticality assets and Critical faults; none = never."),
+    SettingDef("skill_catalogue", "Engineer skills / certifications", (
+        "High voltage\nImaging / radiation\nLife support\nMedical gases\nLasers\nNetworking"),
+               "One per line. Set required skills on a category and held skills on each engineer.", multiline=True),
     SettingDef("finance_approval_limit", "Disposals above this book value (₹) need Finance approval", "50000"),
 ]
 _BY_KEY = {d.key: d for d in DEFINITIONS}
@@ -59,3 +68,7 @@ def set_many(values: dict[str, str]) -> None:
 
 def all_values() -> dict[str, str]:
     return {d.key: get(d.key) for d in DEFINITIONS}
+
+
+def skill_catalogue() -> list[str]:
+    return [" ".join(x.split()) for x in (get("skill_catalogue") or "").splitlines() if x.strip()]

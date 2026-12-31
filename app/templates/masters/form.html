@@ -9,6 +9,11 @@
     {% set v = values.get(f.name) if f.name in values else (obj[f.name] if obj else none) %}
     {% if f.kind == 'bool' %}
       <label class="check span-all"><input type="checkbox" name="{{ f.name }}" value="1" {{ 'checked' if v }}> {{ f.label }}</label>
+    {% elif f.kind == 'skills' %}
+      <div class="span-all"><label>{{ f.label }}</label>{% if f.help %}<div class="help">{{ f.help }}</div>{% endif %}
+        <div class="checks">{% for sk in skill_catalogue() %}
+          <label class="check"><input type="checkbox" name="{{ f.name }}" value="{{ sk }}" {{ 'checked' if v and sk in v }}> {{ sk }}</label>
+        {% else %}<span class="muted small">No skills defined. Add them under Settings.</span>{% endfor %}</div></div>
     {% elif f.kind == 'json_list' %}
       <div class="span-all"><label>{{ f.label }}</label>{% if f.help %}<div class="help">{{ f.help }}</div>{% endif %}
         <div class="checks">
