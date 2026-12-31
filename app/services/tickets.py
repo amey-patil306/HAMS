@@ -26,7 +26,7 @@ from ..models.mixins import utcnow
 from ..security import P, has_permission
 from . import assets as asset_svc
 from . import audit, settings, sla
-from .common import RuleError, ensure_serviceable, event, next_number, set_status
+from .common import RuleError, ensure_serviceable, event, next_number, parse_minutes, set_status
 
 ACTIVE = [s.value for s in TicketStatus if s.active]
 S = TicketStatus
@@ -210,7 +210,7 @@ def qa_required(t: Ticket) -> bool:
 
 
 def resolve(t: Ticket, *, work_done: str, parts: str | None, cost, user_id: int | None = None,
-            failure_mode_id=None, cause_id=None, remedy_id=None) -> None:
+            failure_mode_id=None, cause_id=None, remedy_id=None, labour_minutes=None) -> None:
     """Complete the work (technician sign-off)."""
     _require_active(t)
     _require_go_ahead(t)
@@ -229,6 +229,7 @@ def resolve(t: Ticket, *, work_done: str, parts: str | None, cost, user_id: int 
     t.work_done = _append(t.work_done, work_done.strip())
     t.parts = (parts or "").strip() or t.parts
     t.cost = asset_svc.parse_decimal(cost) if cost not in (None, "") else t.cost
+    t.labour_minutes = parse_minutes(labour_minutes) if labour_minutes not in (None, "") else t.labour_minutes
     t.status = S.RESOLVED.value
     signer = user_id or audit.actor()[0] or t.assigned_to_id
     _sign(t, "technician", signer, "I completed this work and the equipment was tested and working.")

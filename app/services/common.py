@@ -27,6 +27,19 @@ def next_number(model, prefix: str) -> str:
     return f"{stem}{n:05d}"
 
 
+def parse_minutes(raw, label: str = "Labour time") -> int | None:
+    """Optional whole minutes, 0-10000."""
+    if raw in (None, ""):
+        return None
+    try:
+        m = int(str(raw).strip())
+    except ValueError:
+        raise RuleError(f"{label}: enter whole minutes.") from None
+    if not 0 <= m <= 10000:
+        raise RuleError(f"{label}: enter between 0 and 10000 minutes.")
+    return m
+
+
 def add_months(d: date, months: int) -> date:
     m = d.month - 1 + months
     y = d.year + m // 12

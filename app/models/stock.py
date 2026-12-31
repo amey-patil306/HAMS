@@ -185,3 +185,21 @@ class Reservation(TimestampMixin, db.Model):
     @property
     def open_qty(self) -> Decimal:
         return max(Decimal(self.qty) - Decimal(self.issued_qty), Decimal(0)) if self.status == "open" else Decimal(0)
+
+
+class BomLine(TimestampMixin, db.Model):
+    """FRS FR-1.3: recommended spare parts for every asset of a model, or for one asset."""
+    __tablename__ = "bom_line"
+    __audit__ = True
+    __audit_exclude__ = {"updated_at"}
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    model_id: Mapped[int | None] = mapped_column(ForeignKey("asset_model.id"), index=True)
+    asset_id: Mapped[int | None] = mapped_column(ForeignKey("asset.id"), index=True)
+    part_id: Mapped[int] = mapped_column(ForeignKey("part.id"), nullable=False)
+    qty: Mapped[Decimal] = mapped_column(Numeric(12, 3), nullable=False)
+    note: Mapped[str | None] = mapped_column(String(200))
+
+    model = relationship("AssetModel")
+    asset = relationship("Asset")
+    part = relationship("Part")

@@ -153,7 +153,8 @@ def ticket(ticket_id):
             elif action == "resolve":
                 ticket_svc.resolve(t, work_done=f.get("work_done", ""), parts=f.get("parts"), cost=f.get("cost"),
                                    user_id=current_user.id, failure_mode_id=f.get("failure_mode_id"),
-                                   cause_id=f.get("cause_id"), remedy_id=f.get("remedy_id"))
+                                   cause_id=f.get("cause_id"), remedy_id=f.get("remedy_id"),
+                                   labour_minutes=f.get("labour_minutes"))
             elif action in ("qa_pass", "qa_fail"):
                 ticket_svc.qa_verify(t, user=current_user, passed=action == "qa_pass", note=f.get("note", ""))
             elif action in ("confirm", "reopen"):
@@ -243,7 +244,8 @@ def work_order(wo_id):
                             reference_cert_no=f.get("reference_cert_no"),
                             reference_cert_expiry=_date(f.get("reference_cert_expiry")),
                             certificate_expires_on=_date(f.get("certificate_expires_on")),
-                            meter_value=f.get("meter_value"), photos=set(photo_files))
+                            meter_value=f.get("meter_value"), photos=set(photo_files),
+                            labour_minutes=f.get("labour_minutes"))
             for item, file in photo_files.items():
                 att = att_svc.save(file, entity_type="work_order", entity_id=wo.id, kind="photo", user_id=current_user.id)
                 if not att.mime.startswith("image/"):

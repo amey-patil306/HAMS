@@ -95,6 +95,7 @@
       {% if codes.cause %}<label>Cause<select name="cause_id"><option value="">—</option>{% for c in codes.cause %}<option value="{{ c.id }}" {{ 'selected' if c.id == t.cause_id }}>{{ c.label }}</option>{% endfor %}</select></label>{% endif %}
       {% if codes.remedy %}<label>Remedy<select name="remedy_id"><option value="">—</option>{% for c in codes.remedy %}<option value="{{ c.id }}" {{ 'selected' if c.id == t.remedy_id }}>{{ c.label }}</option>{% endfor %}</select></label>{% endif %}
       <label>Parts used (notes; issue spares below)<input name="parts" maxlength="500"></label>
+      <label>Labour time (minutes, optional)<input name="labour_minutes" type="number" min="0" max="10000"><span class="help">Leave blank to use the repair time.</span></label>
       {% if can(P.FINANCE_VIEW) or can(P.TICKET_MANAGE) %}<label>Other cost, e.g. vendor charges (₹)<input name="cost" inputmode="decimal"></label>{% endif %}
       <div class="btn-row"><button type="submit">Complete and sign</button></div>
       <p class="help">You sign: "I completed this work and the equipment was tested and working."{% if qa_required %} A QA engineer then verifies it.{% endif %}</p></form></div></details>

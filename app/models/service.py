@@ -38,6 +38,7 @@ class Ticket(TimestampMixin, db.Model):
     work_done: Mapped[str | None] = mapped_column(Text)
     parts: Mapped[str | None] = mapped_column(Text)
     cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    labour_minutes: Mapped[int | None] = mapped_column(Integer)  # FRS FR-6.5 TCO; falls back to repair time
     reporter_confirmed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     work_order_id: Mapped[int | None] = mapped_column(ForeignKey("work_order.id"))
     incident_id: Mapped[int | None] = mapped_column(ForeignKey("incident.id"))
@@ -191,6 +192,7 @@ class WorkOrder(TimestampMixin, db.Model):
     due_meter: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     meter_at_completion: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     due_reason: Mapped[str | None] = mapped_column(String(10))  # calendar / meter
+    labour_minutes: Mapped[int | None] = mapped_column(Integer)  # FRS FR-6.5 TCO
 
     plan = relationship("MaintenancePlan")
     asset = relationship("Asset", foreign_keys=[asset_id])
@@ -461,3 +463,32 @@ class MeterReading(db.Model):
     @property
     def meter_label(self) -> str:
         return METER_KINDS.get(self.meter, self.meter)
+
+
+DOC_KINDS = {"manual": "Manual", "sop": "SOP", "wi": "Work instruction", "drawing": "Drawing",
+             "certificate": "Certificate", "other": "Other"}
+
+
+class DocumentLink(TimestampMixin, db.Model):
+    """FRS FR-1.3 / 9.1 DMS: a link to a controlled document, for a model or one asset. Adding a new
+    revision of the same title supersedes the old link, which is kept for the record."""
+    __tablename__ = "document_link"
+    __audit__ = True
+    __audit_exclude__ = {"updated_at"}
+    __audit_label__ = "title"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    model_id: Mapped[int | None] = mapped_column(ForeignKey("asset_model.id"), index=True)
+    asset_id: Mapped[int | None] = mapped_column(ForeignKey("asset.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(15), nullable=False, default="manual")
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    url: Mapped[str] = mapped_column(String(500), nullable=False)
+    revision: Mapped[str | None] = mapped_column(String(30))
+    superseded_by_id: Mapped[int | None] = mapped_column(ForeignKey("document_link.id"))
+    added_by_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+
+    added_by = relationship("User")
+
+    @property
+    def kind_label(self) -> str:
+        return DOC_KINDS.get(self.kind, self.kind)

@@ -127,10 +127,20 @@ def overdue(asset: Asset, on: date | None = None) -> list[str]:
     return reasons
 
 
+def overdue_with_components(asset: Asset, on: date | None = None) -> list[str]:
+    """Own overdue checks plus those of installed components (FRS FR-1.3 calibration dependencies)."""
+    from .hierarchy import descendants
+    reasons = overdue(asset, on)
+    for c in descendants(asset):
+        if c.status not in (AssetStatus.DISPOSED.value, AssetStatus.CONDEMNED.value):
+            reasons += [f"component {c.tag}: {r}" for r in overdue(c, on)]
+    return reasons
+
+
 def blocked_reason(asset: Asset) -> str | None:
     if not is_safety_critical(asset):
         return None
-    reasons = overdue(asset)
+    reasons = overdue_with_components(asset)
     return ("Safety-critical equipment with overdue calibration cannot be put back in service: "
             + "; ".join(reasons) + ".") if reasons else None
 
@@ -144,10 +154,13 @@ def enforce(on: date | None = None) -> int:
     candidates |= set(db.session.execute(select(WorkOrder.asset_id).join(Asset, Asset.id == WorkOrder.asset_id).where(
         WorkOrder.plan_type.in_(CAL_TYPES), WorkOrder.status == "done", WorkOrder.certificate_expires_on < cutoff,
         Asset.status.in_(HOLDABLE))).scalars())
+    from .hierarchy import ancestors
+    for asset_id in list(candidates):  # a component's overdue calibration also holds its parents
+        candidates |= {p.id for p in ancestors(db.session.get(Asset, asset_id)) if p.status in HOLDABLE}
     held = 0
     for asset_id in candidates:
         a = db.session.get(Asset, asset_id)
-        if is_safety_critical(a) and (reasons := overdue(a, on)):
+        if a.status in HOLDABLE and is_safety_critical(a) and (reasons := overdue_with_components(a, on)):
             set_status(a, AssetStatus.ON_HOLD, EventType.WORK_ORDER, "Automatic QA hold: " + "; ".join(reasons))
             held += 1
     return held
@@ -180,7 +193,7 @@ def release(asset: Asset, *, user: User, note: str) -> None:
 def releasable_holds() -> list[Asset]:
     """Assets on hold whose calibration is now current: QA should review and release them."""
     return [a for a in db.session.execute(select(Asset).where(Asset.status == AssetStatus.ON_HOLD.value)).scalars()
-            if not overdue(a) and not open_investigations(a)]
+            if not overdue_with_components(a) and not open_investigations(a)]
 
 
 # ----------------------------------------------------------------------------- reference standards

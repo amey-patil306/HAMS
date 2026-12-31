@@ -265,6 +265,93 @@ def r_depreciation(p: Params) -> ReportData:
                       "Figures are estimates until Finance signs off (PRD FR-20).")
 
 
+def r_tco(p: Params) -> ReportData:
+    """EAMS FR-6.5: lifetime cost of ownership per asset."""
+    from . import tco as tco_svc
+    assets = db.session.execute(select(Asset).where(Asset.id.in_(_visible_ids(p))).order_by(Asset.tag)).scalars().all()
+    data = tco_svc.tco([a.id for a in assets])
+    rows, sums = [], dict.fromkeys(tco_svc.COMPONENTS + ("total",), Decimal(0))
+    for a in assets:
+        d = data[a.id]
+        rows.append([a.tag, a.name, a.category.name if a.category else "", _dept(a)]
+                    + [d[k] for k in tco_svc.COMPONENTS] + [d["total"]])
+        for k in sums:
+            sums[k] += d[k]
+    rows.sort(key=lambda r: r[-1], reverse=True)
+    totals = [(tco_svc.COMPONENT_LABELS[k], fmt_money(sums[k])) for k in tco_svc.COMPONENTS]
+    totals += [("Total cost of ownership", fmt_money(sums["total"])),
+               ("Average per asset", fmt_money(sums["total"] / len(assets)) if assets else "—")]
+    return ReportData(["Tag", "Asset", "Category", "Department"]
+                      + [tco_svc.COMPONENT_LABELS[k] for k in tco_svc.COMPONENTS] + ["TCO"], rows, totals,
+                      f"Lifetime figures. Labour at ₹{tco_svc.labour_rate()}/hour (Settings); breakdown labour uses the "
+                      "minutes recorded, else repair time. AMC value is split equally across the assets a contract covers.")
+
+
+def r_tco_class(p: Params) -> ReportData:
+    """EAMS FR-6.5: cost of ownership rolled up by category (asset class)."""
+    from . import tco as tco_svc
+    assets = db.session.execute(select(Asset).where(Asset.id.in_(_visible_ids(p)))).scalars().all()
+    data = tco_svc.tco([a.id for a in assets])
+    groups: dict[str, dict] = {}
+    for a in assets:
+        g = groups.setdefault(a.category.name if a.category else "(none)",
+                              {"n": 0, **dict.fromkeys(tco_svc.COMPONENTS + ("total",), Decimal(0))})
+        g["n"] += 1
+        for k in tco_svc.COMPONENTS + ("total",):
+            g[k] += data[a.id][k]
+    rows = [[name, g["n"]] + [g[k] for k in tco_svc.COMPONENTS] + [g["total"], g["total"] / g["n"]]
+            for name, g in sorted(groups.items(), key=lambda kv: kv[1]["total"], reverse=True)]
+    grand = sum((g["total"] for g in groups.values()), Decimal(0))
+    return ReportData(["Category", "Assets"] + [tco_svc.COMPONENT_LABELS[k] for k in tco_svc.COMPONENTS]
+                      + ["TCO", "Average per asset"], rows,
+                      [("Categories", str(len(rows))), ("Assets", str(len(assets))), ("Total cost of ownership", fmt_money(grand))])
+
+
+def r_kpi(p: Params) -> ReportData:
+    """EAMS Step 10 core KPIs."""
+    from . import tco as tco_svc
+    k = tco_svc.kpis(_visible_ids(p), p.date_from, p.date_to)
+    pct = lambda v: f"{v:.1f}%" if v is not None else "—"  # noqa: E731
+    rows = [
+        ["MTBF (mean time between failures)", f"{k['mtbf_hours']:.0f} hours" if k["mtbf_hours"] is not None else "—",
+         f"Operating hours of {k['assets']} in-service assets, less downtime, / {k['failures']} breakdowns"],
+        ["MTTR (mean time to repair)", fmt_minutes(k["mttr_minutes"]) if k["mttr_minutes"] is not None else "—",
+         "Average from work started to completed, for breakdowns completed in the period"],
+        ["PM compliance", pct(k["pm_compliance"]), f"{k['pm_on_time']} of {k['pm_due']} PM / calibration / safety jobs due were done on time"],
+        ["Calibration overdue", pct(k["calibration_overdue"]), "Share of calibration and safety schedules overdue today"],
+        ["Spare stockout rate", pct(k["stockout_rate"]), f"{k['stock_out']} of {k['stock_tracked']} part x stock point balances with a reorder rule are out of stock today"],
+        ["OEE", "—", "Needs production / telemetry integration (not connected)"],
+    ]
+    if can(P.FINANCE_VIEW):
+        ids = list(db.session.execute(select(Asset.id).where(Asset.id.in_(_visible_ids(p)))).scalars())
+        total = sum((r["total"] for r in tco_svc.tco(ids).values()), Decimal(0))
+        rows.append(["Asset TCO", fmt_money(total), f"Lifetime cost of ownership of {len(ids)} assets "
+                                                    f"(average {fmt_money(total / len(ids)) if ids else '—'})"])
+    return ReportData(["KPI", "Value", "How it is worked out"], rows,
+                      [("Period", f"{fmt_date(k['start'])} to {fmt_date(k['end'])}")],
+                      "Without dates, the last 12 months are used.")
+
+
+def r_chargeback(p: Params) -> ReportData:
+    """EAMS FR-6.3: spares charged to departments (cost plus stock-point markup, capped at MRP)."""
+    from ..models import StockMove
+    stmt = select(StockMove).where(StockMove.charge_department_id.isnot(None), *_between(StockMove.at, p, True))
+    if p.department_id:
+        stmt = stmt.where(StockMove.charge_department_id == p.department_id)
+    stmt = stmt.where((StockMove.asset_id.is_(None)) | StockMove.asset_id.in_(_visible_ids(p)))
+    rows, per_dept = [], {}
+    for m in db.session.execute(stmt.order_by(StockMove.at)).scalars():
+        dept = m.charge_department.name if m.charge_department else ""
+        job = m.ticket.number if m.ticket else (m.work_order.number if m.work_order else "")
+        rows.append([m.at, dept, m.part.code, m.part.name, m.kind_label, m.qty, m.asset.tag if m.asset else "", job,
+                     -Decimal(m.value), m.charge_amount])
+        per_dept[dept] = per_dept.get(dept, Decimal(0)) + Decimal(m.charge_amount or 0)
+    totals = [(f"Charged to {d}", fmt_money(v)) for d, v in sorted(per_dept.items())]
+    totals.append(("Total charged", fmt_money(sum(per_dept.values(), Decimal(0)))))
+    return ReportData(["When", "Department", "Part", "Description", "Movement", "Qty", "Asset", "Job", "Cost", "Charged"],
+                      rows, totals, "Returns appear as negative charges.")
+
+
 def r_audit(p: Params) -> ReportData:
     stmt = select(AuditEntry).where(*_between(AuditEntry.at, p, True)).order_by(AuditEntry.id.desc()).limit(20000)
     rows = []
@@ -286,6 +373,10 @@ REPORTS: dict[str, ReportDef] = {r.key: r for r in [
     ReportDef("verification", "Physical verification", P.REPORTS_VIEW, r_verification, date_label="Started"),
     ReportDef("disposal", "Condemnation and disposal", P.REPORTS_VIEW, r_disposal, date_label="Requested"),
     ReportDef("depreciation", "Depreciation (financial year)", P.FINANCE_VIEW, r_depreciation, uses_dates=False, uses_fy=True),
+    ReportDef("kpi", "Maintenance KPIs (MTBF, MTTR, compliance, stockouts)", P.REPORTS_VIEW, r_kpi, date_label="Period"),
+    ReportDef("tco", "Total cost of ownership by asset", P.FINANCE_VIEW, r_tco, uses_dates=False),
+    ReportDef("tco_class", "Total cost of ownership by category", P.FINANCE_VIEW, r_tco_class, uses_dates=False),
+    ReportDef("chargeback", "Spares chargeback by department", P.FINANCE_VIEW, r_chargeback, date_label="Issued"),
     ReportDef("audit", "Audit log", P.AUDIT_VIEW, r_audit),
 ]}
 

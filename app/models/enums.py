@@ -106,6 +106,7 @@ class EventType(StrEnum):
     RECALL = "recall"
     RECEIVED = "received"
     COMMISSIONED = "commissioned"
+    COMPONENT = "component"
 
     @property
     def label(self) -> str:
@@ -114,7 +115,8 @@ class EventType(StrEnum):
                 "correction": "Correction", "transfer": "Transfer", "ticket": "Breakdown ticket",
                 "work_order": "PM / calibration", "verified": "Physical verification",
                 "disposal": "Disposal", "recall": "Recall / incident",
-                "received": "Received on GRN", "commissioned": "Commissioning"}[self.value]
+                "received": "Received on GRN", "commissioned": "Commissioning",
+                "component": "Component installed / removed"}[self.value]
 
 
 class PrivacyRequestType(StrEnum):

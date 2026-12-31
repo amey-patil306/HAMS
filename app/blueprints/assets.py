@@ -251,7 +251,16 @@ def detail(asset_id):
                                                                 Disposal.status.in_(["requested", "approved"]))).scalar(),
         attachments=att_svc.for_entity("asset", asset.id), att_kinds=att_svc.KINDS,
         departments=master_svc.options("department"), locations=master_svc.options("location"),
-        book_value=None, meters=[])
+        book_value=None, meters=[], bom=[], documents=[], bom_parts=[], doc_kinds={})
+    from ..services import hierarchy
+    extra["documents"] = hierarchy.documents_for(asset)
+    from ..models import DOC_KINDS
+    extra["doc_kinds"] = DOC_KINDS
+    if can(P.STOCK_VIEW) or can(P.PM_MANAGE):
+        extra["bom"] = hierarchy.bom_for(asset)
+        if can(P.PM_MANAGE) or can(P.STOCK_MANAGE):
+            from ..services.stock import options_parts
+            extra["bom_parts"] = options_parts()
     if can(P.SERVICE_VIEW) or can(P.METER_LOG):
         from ..services.meters import meters_for
         extra["meters"] = meters_for(asset)
@@ -363,6 +372,55 @@ def move(asset_id):
         db.session.rollback()
         flash(f"Not moved: {e}", "error")
     return redirect(url_for("assets.detail", asset_id=asset_id))
+
+
+@bp.route("/<int:asset_id>/structure/<action>", methods=["POST"])
+@login_required
+def structure(asset_id, action):
+    """EAMS FR-1.3: components, recommended spares BOM and document links."""
+    from ..services import hierarchy
+    from ..models import BomLine, DocumentLink
+    asset = get_visible_asset(asset_id)
+    f = request.form
+    perm = {"install": P.ASSET_EDIT_TECH, "remove": P.ASSET_EDIT_TECH, "doc_add": P.ASSET_EDIT_TECH,
+            "doc_retire": P.ASSET_EDIT_TECH}.get(action)
+    if action in ("bom_add", "bom_remove"):
+        if not (can(P.PM_MANAGE) or can(P.STOCK_MANAGE)):
+            refuse("bom edit", asset_id=asset_id)
+    elif perm is None:
+        abort(404)
+    elif not can(perm):
+        refuse("structure " + action, asset_id=asset_id)
+    scope = {"model_id": asset.model_id} if f.get("scope") == "model" and asset.model_id else {"asset_id": asset.id}
+    try:
+        if action == "install":
+            parent = svc.find_by_code(f.get("parent_tag", ""))
+            if parent is None or not can_see_asset(parent):
+                raise svc.AssetError("Parent asset tag not found.")
+            hierarchy.set_parent(asset, parent, note=f.get("note", ""))
+        elif action == "remove":
+            hierarchy.set_parent(asset, None, note=f.get("note", ""))
+        elif action == "bom_add":
+            hierarchy.add_bom(part_id=f.get("part_id"), qty=f.get("qty"), note=f.get("note", ""), **scope)
+        elif action == "bom_remove":
+            line = db.session.get(BomLine, int(f.get("line_id") or 0))
+            if line is None or not (line.asset_id == asset.id or (line.model_id and line.model_id == asset.model_id)):
+                abort(404)
+            db.session.delete(line)
+        elif action == "doc_add":
+            hierarchy.add_document(kind=f.get("kind", ""), title=f.get("title", ""), url=f.get("url", ""),
+                                   revision=f.get("revision", ""), user_id=current_user.id, **scope)
+        elif action == "doc_retire":
+            doc = db.session.get(DocumentLink, int(f.get("doc_id") or 0))
+            if doc is None or not (doc.asset_id == asset.id or (doc.model_id and doc.model_id == asset.model_id)):
+                abort(404)
+            hierarchy.retire_document(doc)
+        db.session.commit()
+        flash("Saved.", "success")
+    except svc.AssetError as e:
+        db.session.rollback()
+        flash(str(e), "error")
+    return redirect(url_for("assets.detail", asset_id=asset.id) + "#structure")
 
 
 @bp.route("/<int:asset_id>/status", methods=["POST"])

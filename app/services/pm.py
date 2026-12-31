@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from ..extensions import db
 from ..models import (Asset, AssetStatus, EventType, MaintenancePlan, PlanType, Priority, Setting, WorkOrder)
 from . import tickets as ticket_svc
-from .common import RuleError, add_months, event, next_number, set_status, today
+from .common import RuleError, add_months, event, next_number, parse_minutes, set_status, today
 
 HORIZON_DAYS = 30
 EXCLUDED = (AssetStatus.DISPOSED.value, AssetStatus.CONDEMNED.value,
@@ -128,7 +128,7 @@ def complete(wo: WorkOrder, *, results: dict[str, str], certificate_no: str | No
              completed_on: date, notes: str | None, user_id: int | None, readings: dict[str, tuple] | None = None,
              reference_asset_id=None, reference_standard: str | None = None, reference_cert_no: str | None = None,
              reference_cert_expiry: date | None = None, certificate_expires_on: date | None = None,
-             meter_value=None, photos: set[str] | None = None) -> WorkOrder | None:
+             meter_value=None, photos: set[str] | None = None, labour_minutes=None) -> WorkOrder | None:
     from . import calibration as cal
     from . import meters
     if wo.status != "open":
@@ -175,6 +175,7 @@ def complete(wo: WorkOrder, *, results: dict[str, str], certificate_no: str | No
     wo.completed_on = completed_on
     wo.completed_by_id = user_id
     wo.notes = (notes or "").strip() or None
+    wo.labour_minutes = parse_minutes(labour_minutes)
     wo.status = "done"
     from .stock import release_for
     release_for(work_order=wo)

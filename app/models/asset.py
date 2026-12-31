@@ -38,6 +38,8 @@ class Asset(TimestampMixin, db.Model):
     useful_life_years: Mapped[int | None] = mapped_column(Integer)
     # FRS FR-2.1/2.2: the GRN line it arrived on, and the day commissioning moved it out of CWIP.
     grn_line_id: Mapped[int | None] = mapped_column(ForeignKey("grn_line.id"), index=True)
+    # EAMS FRS FR-1.3: sub-assembly / component installed in a parent asset
+    parent_id: Mapped[int | None] = mapped_column(ForeignKey("asset.id"), index=True)
     capitalised_on: Mapped[date | None] = mapped_column(Date)
 
     # Technical
@@ -77,6 +79,8 @@ class Asset(TimestampMixin, db.Model):
     last_seen_by = relationship("User", foreign_keys=[last_seen_by_id])
     created_by = relationship("User", foreign_keys=[created_by_id])
     grn_line = relationship("GrnLine", back_populates="assets")
+    parent = relationship("Asset", remote_side="Asset.id", foreign_keys=[parent_id], back_populates="components")
+    components = relationship("Asset", foreign_keys=[parent_id], back_populates="parent", order_by="Asset.tag")
     events = relationship("AssetEvent", back_populates="asset", order_by="AssetEvent.id.desc()",
                           lazy="dynamic")
 
