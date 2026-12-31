@@ -104,6 +104,27 @@ def compute(user) -> list[Alert]:
                 out.append(Alert(f"qa:{tk.id}", "QA", "high", f"QA verification needed: {tk.number} — {tk.asset.tag}",
                                  tk.problem[:100], url_for("service.ticket", ticket_id=tk.id), None, dept(tk.asset)))
 
+    # EAMS FR-5.1 / FR-5.2: QA holds and out-of-tolerance investigations
+    if can(P.QA_HOLD) or can(P.PM_MANAGE):
+        from ..models import OotInvestigation
+        from . import calibration as cal
+        for a in db.session.execute(select(Asset).where(Asset.id.in_(visible),
+                                                        Asset.status == AssetStatus.ON_HOLD.value)).scalars():
+            reasons = cal.overdue(a)
+            if reasons:
+                out.append(Alert(f"hold:{a.id}", "Calibration", "critical", f"{a.tag} on QA hold — calibration overdue",
+                                 "; ".join(reasons)[:150], url_for("assets.detail", asset_id=a.id), None, dept(a), True))
+            elif can(P.QA_HOLD) and not cal.open_investigations(a):
+                out.append(Alert(f"release:{a.id}", "Calibration", "medium", f"{a.tag} on hold, calibration now current",
+                                 "Review and release the hold if it is safe", url_for("assets.detail", asset_id=a.id),
+                                 None, dept(a)))
+        if can(P.QA_HOLD):
+            for inv in db.session.execute(select(OotInvestigation).where(OotInvestigation.status == "open",
+                                                                         OotInvestigation.asset_id.in_(visible))).scalars():
+                out.append(Alert(f"oot:{inv.id}", "OOT", "high", f"{inv.number}: {inv.asset.tag} out of tolerance",
+                                 f"{inv.pending} item(s) to review", url_for("calibration.oot", oot_id=inv.id), None,
+                                 dept(inv.asset)))
+
     # Open recalls / safety incidents with units still pending
     if can(P.SERVICE_VIEW) or can(P.INCIDENT_MANAGE):
         from .incidents import pending

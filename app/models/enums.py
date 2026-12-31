@@ -41,6 +41,7 @@ class AssetStatus(StrEnum):
     IN_TRANSIT = "in_transit"
     UNDER_MAINTENANCE = "under_maintenance"
     OUT_OF_SERVICE = "out_of_service"
+    ON_HOLD = "on_hold"  # QA hold tag: quarantined pending calibration / OOT review (FRS FR-5.1)
     CONDEMNED = "condemned"
     DISPOSED = "disposed"
     MISSING = "missing"
@@ -52,7 +53,7 @@ class AssetStatus(StrEnum):
     @property
     def is_alarm(self) -> bool:
         """Statuses that must show a red warning on scan (G14)."""
-        return self in (AssetStatus.OUT_OF_SERVICE, AssetStatus.CONDEMNED,
+        return self in (AssetStatus.OUT_OF_SERVICE, AssetStatus.ON_HOLD, AssetStatus.CONDEMNED,
                         AssetStatus.DISPOSED, AssetStatus.MISSING)
 
 
@@ -63,6 +64,7 @@ STATUS_LABELS = {
     AssetStatus.IN_TRANSIT: "In transit",
     AssetStatus.UNDER_MAINTENANCE: "Under maintenance",
     AssetStatus.OUT_OF_SERVICE: "Out of service (unsafe)",
+    AssetStatus.ON_HOLD: "Quarantined / On hold (QA)",
     AssetStatus.CONDEMNED: "Condemned (awaiting disposal)",
     AssetStatus.DISPOSED: "Disposed",
     AssetStatus.MISSING: "Missing",

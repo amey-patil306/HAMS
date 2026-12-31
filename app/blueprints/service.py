@@ -24,7 +24,7 @@ from ..services.control import contract_visit_status
 from ._helpers import paginate
 
 from .stock import spares_context  # noqa: E402
-from ..models import FAILURE_CODE_KINDS, FailureCode  # noqa: E402
+from ..models import FAILURE_CODE_KINDS, FailureCode, OotInvestigation  # noqa: E402
 from ..services import sla as sla_svc  # noqa: E402
 
 
@@ -224,24 +224,41 @@ def work_order(wo_id):
     if request.method == "POST":
         if not can(P.PM_MANAGE):
             refuse("complete work order", wo_id=wo_id)
-        results = {item: request.form.get(f"r{i}", "") for i, item in enumerate(wo.plan.checklist or [])}
+        f = request.form
+        results = {item: f.get(f"r{i}", "") for i, item in enumerate(wo.plan.checklist or [])}
+        readings = {m["name"]: (f.get(f"m{i}_found"), f.get(f"m{i}_left"))
+                    for i, m in enumerate(wo.plan.measurements or [])}
         try:
-            pm_svc.complete(wo, results=results, certificate_no=request.form.get("certificate_no"),
-                            engineer_name=request.form.get("engineer_name") or current_user.full_name,
-                            completed_on=_date(request.form.get("completed_on"), today()),
-                            notes=request.form.get("notes"), user_id=current_user.id)
+            ref_kind = f.get("ref_kind", "external")
+            pm_svc.complete(wo, results=results, certificate_no=f.get("certificate_no"),
+                            engineer_name=f.get("engineer_name") or current_user.full_name,
+                            completed_on=_date(f.get("completed_on"), today()),
+                            notes=f.get("notes"), user_id=current_user.id, readings=readings,
+                            reference_asset_id=(int(f["reference_asset_id"]) if ref_kind == "inhouse" and
+                                                f.get("reference_asset_id", "").isdigit() else None),
+                            reference_standard=f.get("reference_standard") if ref_kind == "external" else None,
+                            reference_cert_no=f.get("reference_cert_no"),
+                            reference_cert_expiry=_date(f.get("reference_cert_expiry")),
+                            certificate_expires_on=_date(f.get("certificate_expires_on")))
             cert = request.files.get("certificate")
             if cert and cert.filename:
                 att_svc.save(cert, entity_type="work_order", entity_id=wo.id, kind="certificate", user_id=current_user.id)
             db.session.commit()
             flash(f"{wo.number} recorded as {wo.outcome.upper()}. Next due {wo.next_due:%d-%m-%Y}."
                   + (" The asset is now OUT OF SERVICE and a ticket was opened." if wo.outcome == "fail" and
-                     wo.plan_type != "pm" else ""), "success" if wo.outcome == "pass" else "warning")
+                     wo.plan_type != "pm" else "")
+                  + (" Out of tolerance as found: an OOT investigation was opened for QA review."
+                     if wo.out_of_tolerance and wo.plan_type == "calibration" else ""),
+                  "success" if wo.outcome == "pass" and not wo.out_of_tolerance else "warning")
             return redirect(url_for("service.work_order", wo_id=wo.id))
         except RuleError as e:
             db.session.rollback()
             flash(str(e), "error")
-    return render_template("service/work_order.html", wo=wo, today=today(),
+    from ..services import calibration as cal_svc
+    standards = cal_svc.reference_candidates(exclude_id=wo.asset_id) if wo.status == "open" and \
+        wo.plan_type != "pm" else []
+    oot = db.session.execute(select(OotInvestigation).where(OotInvestigation.work_order_id == wo.id)).scalars().first()
+    return render_template("service/work_order.html", wo=wo, today=today(), standards=standards, oot=oot,
                            attachments=att_svc.for_entity("work_order", wo.id), **spares_context(work_order=wo))
 
 
@@ -281,6 +298,8 @@ def plan_edit(plan_id=None):
             if f.get("plan_type") not in {p.value for p in PlanType}:
                 raise RuleError("Choose the plan type.")
             checklist = [line.strip() for line in f.get("checklist", "").splitlines() if line.strip()]
+            from ..services.calibration import parse_measurements
+            measurements = parse_measurements(f.get("measurements", ""))
             if not checklist:
                 raise RuleError("Enter at least one checklist item (one per line).")
             name = f.get("name", "").strip()
@@ -289,6 +308,7 @@ def plan_edit(plan_id=None):
             p = plan or MaintenancePlan()
             p.name, p.plan_type, p.asset_id, p.model_id = name, f["plan_type"], asset_id, model_id
             p.frequency_value, p.frequency_unit, p.checklist = freq, f["frequency_unit"], checklist
+            p.measurements = measurements or None
             p.team, p.agency = f.get("team", "biomedical"), f.get("agency", "").strip() or None
             p.start_date = _date(f.get("start_date"), today())
             p.active = f.get("active", "1") == "1"
@@ -302,8 +322,10 @@ def plan_edit(plan_id=None):
         except (RuleError, ValueError) as e:
             db.session.rollback()
             flash(str(e) if isinstance(e, RuleError) else "Check the numbers entered.", "error")
+    from ..services.calibration import format_measurements
     return render_template("service/plan_form.html", plan=plan, types=list(PlanType), models=master_svc.options("model"),
-                           today=today())
+                           today=today(), measurements_text=request.form.get("measurements") if request.method == "POST"
+                           else format_measurements(plan.measurements if plan else None))
 
 
 # ============================================================================ contracts (FR-14)

@@ -105,8 +105,12 @@ def test_failed_calibration_takes_asset_out_of_service(world, db, pumps):
     with pytest.raises(RuleError):  # certificate required for calibration
         pm.complete(wo, results={"Flow accuracy": "fail"}, certificate_no="", engineer_name="Lab", completed_on=t,
                     notes=None, user_id=None)
+    with pytest.raises(RuleError, match="reference standard"):  # traceability (EAMS FR-5.1)
+        pm.complete(wo, results={"Flow accuracy": "fail"}, certificate_no="CAL-1", engineer_name="Lab", completed_on=t,
+                    notes=None, user_id=None)
     pm.complete(wo, results={"Flow accuracy": "fail"}, certificate_no="CAL-1", engineer_name="Lab", completed_on=t,
-                notes=None, user_id=None)
+                notes=None, user_id=None, reference_standard="Lab analyser", reference_cert_no="NABL-1",
+                reference_cert_expiry=t + timedelta(days=90))
     a = pumps["assets"][1]
     assert a.status == AssetStatus.OUT_OF_SERVICE.value
     assert db.session.query(Ticket).filter_by(asset_id=a.id, source="pm_fail").count() == 1

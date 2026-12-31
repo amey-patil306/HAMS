@@ -6,6 +6,7 @@
 {% if asset.status_enum.is_alarm %}
 <div class="alarm" role="alert">
   {% if asset.status == 'out_of_service' %}DO NOT USE — this equipment is marked OUT OF SERVICE (unsafe).
+  {% elif asset.status == 'on_hold' %}ON QA HOLD — quarantined until a QA engineer releases it. Do not use.
   {% elif asset.status == 'missing' %}This asset is reported MISSING. Inform the Store / Asset Manager where it was found.
   {% elif asset.status == 'condemned' %}CONDEMNED — awaiting disposal. Do not use.
   {% else %}DISPOSED — this asset should no longer be in the hospital. Inform the Store.{% endif %}

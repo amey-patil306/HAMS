@@ -36,6 +36,8 @@ USERS = [  # username, full name, role, departments
     ("icu.incharge", "Dr. Kavita ICU", Role.INCHARGE, ["ICU"]),
     ("er.incharge", "Dr. Rohan Emergency", Role.INCHARGE, ["Emergency"]),
     ("icu.nurse", "Sister Anita", Role.STAFF, ["ICU"]),
+    ("maint.planner", "Vikram Planner", Role.PLANNER, []),
+    ("qa.engineer", "Neha QA", Role.QA, []),
 ]
 
 DEPTS = [("ICU", "ICU"), ("Emergency", "ER"), ("Operation Theatre", "OT"), ("Radiology", "RAD")]
@@ -149,13 +151,16 @@ def demo_data():
             if n == 2:
                 res["Flow rate accuracy (±5%)"] = "fail"
             pm_svc.complete(wo, results=res, certificate_no=f"PCL/2026/{4410 + n}", engineer_name="Precision Calibration Lab",
-                            completed_on=t - timedelta(days=2), notes=None, user_id=biomed.id)
+                            completed_on=t - timedelta(days=2), notes=None, user_id=biomed.id,
+                            reference_standard="Infusion device analyser IDA-5 (lab standard)",
+                            reference_cert_no="NABL/CC-2291/2026", reference_cert_expiry=t + timedelta(days=200))
 
         # --- Tickets in different states
         mon = assets["VS-500 Patient Monitor"]
         nurse, icu_head = users["icu.nurse"], users["icu.incharge"]
         t1 = tk.create(mon[1], problem="SpO2 reading drops to zero intermittently", priority="high", user_id=nurse.id, source="scan")
         t1.opened_at = utcnow() - timedelta(days=3, hours=4)
+        tk.approve(t1, user=icu_head)
         tk.assign(t1, engineer_id=biomed.id, vendor=None)
         t1.assigned_at = t1.opened_at + timedelta(minutes=35)
         tk.start(t1)
@@ -164,20 +169,26 @@ def demo_data():
         t2.opened_at = utcnow() - timedelta(hours=5)
         t3 = tk.create(mon[3], problem="Display flickering", priority="medium", user_id=nurse.id)
         t3.opened_at = utcnow() - timedelta(days=6)
+        tk.approve(t3, user=icu_head)
         tk.assign(t3, engineer_id=biomed.id, vendor=None)
         t3.assigned_at = t3.opened_at + timedelta(hours=2)
         tk.start(t3)
         t3.started_at = t3.assigned_at
-        tk.resolve(t3, work_done="Replaced display ribbon cable", parts="LCD ribbon cable", cost="2400")
+        tk.resolve(t3, work_done="Replaced display ribbon cable", parts="LCD ribbon cable", cost="2400",
+                   user_id=biomed.id)
         t3.resolved_at = t3.opened_at + timedelta(hours=26)
+        if tk.qa_required(t3):
+            tk.qa_verify(t3, user=users["qa.engineer"], passed=True)
         tk.confirm(t3, user=nurse, satisfied=True)
+        tk.close(t3, user=icu_head)
         t4 = tk.create(assets["CL-Defib 3"][1], problem="Battery not holding charge", priority="high",
                        user_id=users["er.incharge"].id)
         t4.opened_at = utcnow() - timedelta(days=1, hours=2)
         tk.assign(t4, engineer_id=None, vendor="CardioLine service centre")
         t4.assigned_at = t4.opened_at + timedelta(hours=1)
         tk.start(t4)
-        tk.resolve(t4, work_done="Battery pack replaced by vendor", parts="Li-ion battery pack", cost="18500")
+        tk.resolve(t4, work_done="Battery pack replaced by vendor", parts="Li-ion battery pack", cost="18500",
+                   user_id=biomed.id)
         t4.resolved_at = utcnow() - timedelta(hours=3)
 
         # --- AMC contract ending in 45 days, with missed visits

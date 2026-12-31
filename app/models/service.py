@@ -123,6 +123,7 @@ class MaintenancePlan(TimestampMixin, db.Model):
     frequency_value: Mapped[int] = mapped_column(Integer, nullable=False)
     frequency_unit: Mapped[str] = mapped_column(String(10), nullable=False, default="months")  # days / months
     checklist: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
+    measurements: Mapped[list | None] = mapped_column(JSON)  # [{name, unit, nominal, min, max}] (FRS FR-4.2, 5.1)
     team: Mapped[str] = mapped_column(String(30), nullable=False, default="biomedical")  # biomedical / it / vendor
     agency: Mapped[str | None] = mapped_column(String(200))
     start_date: Mapped[date] = mapped_column(Date, nullable=False)
@@ -161,9 +162,18 @@ class WorkOrder(TimestampMixin, db.Model):
     certificate_no: Mapped[str | None] = mapped_column(String(100))
     notes: Mapped[str | None] = mapped_column(Text)
     next_due: Mapped[date | None] = mapped_column(Date)
+    # FRS FR-5.1: readings against tolerances, reference standard, certificate expiry
+    readings: Mapped[dict | None] = mapped_column(JSON)  # {name: {found, left, found_ok, left_ok}}
+    out_of_tolerance: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    reference_asset_id: Mapped[int | None] = mapped_column(ForeignKey("asset.id"), index=True)
+    reference_standard: Mapped[str | None] = mapped_column(String(200))
+    reference_cert_no: Mapped[str | None] = mapped_column(String(100))
+    reference_cert_expiry: Mapped[date | None] = mapped_column(Date)
+    certificate_expires_on: Mapped[date | None] = mapped_column(Date)
 
     plan = relationship("MaintenancePlan")
-    asset = relationship("Asset")
+    asset = relationship("Asset", foreign_keys=[asset_id])
+    reference_asset = relationship("Asset", foreign_keys=[reference_asset_id])
     completed_by = relationship("User")
     __table_args__ = (Index("ix_work_order_plan_asset", "plan_id", "asset_id"),)
 
@@ -335,3 +345,72 @@ class Signoff(db.Model):
     @property
     def role_label(self) -> str:
         return self.ROLE_LABELS.get(self.role, self.role)
+
+
+OOT_DECISIONS = {"pending": "Pending review", "no_impact": "No impact", "repeat": "Repeat / re-test",
+                 "recall": "Recall / notify", "accepted": "Accepted with justification"}
+OOT_IMPACT_KINDS = {"calibration": "Calibration performed with this standard", "usage": "Clinical / process use",
+                    "procedure": "Procedure", "batch": "Lot / batch", "other": "Other"}
+
+
+class OotInvestigation(TimestampMixin, db.Model):
+    """FRS FR-5.2: an out-of-tolerance finding and the review of everything done since the last pass."""
+    __tablename__ = "oot_investigation"
+    __audit__ = True
+    __audit_exclude__ = {"updated_at"}
+    __audit_label__ = "number"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    number: Mapped[str] = mapped_column(String(20), nullable=False, unique=True)
+    asset_id: Mapped[int] = mapped_column(ForeignKey("asset.id"), nullable=False, index=True)
+    work_order_id: Mapped[int | None] = mapped_column(ForeignKey("work_order.id"))
+    detected_on: Mapped[date] = mapped_column(Date, nullable=False)
+    last_pass_on: Mapped[date | None] = mapped_column(Date)
+    findings: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="open", index=True)  # open / closed
+    conclusion: Mapped[str | None] = mapped_column(Text)
+    incident_id: Mapped[int | None] = mapped_column(ForeignKey("incident.id"))
+    closed_by_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    closed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+    asset = relationship("Asset")
+    work_order = relationship("WorkOrder")
+    incident = relationship("Incident")
+    closed_by = relationship("User")
+    impacts = relationship("OotImpact", back_populates="investigation", order_by="OotImpact.id",
+                           cascade="all, delete-orphan")
+
+    @property
+    def pending(self) -> int:
+        return sum(1 for i in self.impacts if i.decision == "pending")
+
+
+class OotImpact(db.Model):
+    __tablename__ = "oot_impact"
+    __audit__ = True
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    investigation_id: Mapped[int] = mapped_column(ForeignKey("oot_investigation.id", ondelete="CASCADE"),
+                                                  nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(15), nullable=False)
+    work_order_id: Mapped[int | None] = mapped_column(ForeignKey("work_order.id"))
+    asset_id: Mapped[int | None] = mapped_column(ForeignKey("asset.id"))
+    reference: Mapped[str | None] = mapped_column(String(100))
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    decision: Mapped[str] = mapped_column(String(12), nullable=False, default="pending")
+    note: Mapped[str | None] = mapped_column(Text)
+    decided_by_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+
+    investigation = relationship("OotInvestigation", back_populates="impacts")
+    work_order = relationship("WorkOrder")
+    asset = relationship("Asset")
+    decided_by = relationship("User")
+
+    @property
+    def kind_label(self) -> str:
+        return OOT_IMPACT_KINDS.get(self.kind, self.kind)
+
+    @property
+    def decision_label(self) -> str:
+        return OOT_DECISIONS.get(self.decision, self.decision)
