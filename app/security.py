@@ -63,6 +63,8 @@ class P(StrEnum):
     # EAMS FRS slice 3
     TICKET_APPROVE = "ticket.approve"      # approve requests, supervisor sign-off and closure
     QA_VERIFY = "qa.verify"                # QA verification of completed work
+    # EAMS FRS slice 4
+    QA_HOLD = "qa.hold"                    # hold / release tags, out-of-tolerance investigations
 
 
 _ALL = set(P)
@@ -92,7 +94,7 @@ ROLE_PERMISSIONS: dict[Role, set[P]] = {
                    P.CONTRACT_VIEW, P.INCIDENT_MANAGE, P.ATTACH_UPLOAD, P.ALERTS_VIEW, P.STOCK_VIEW, P.STOCK_ISSUE,
                    P.VERIFY_RUN},
     Role.QA: {P.ASSET_VIEW, P.ASSET_STATUS, P.ASSET_EXPORT, P.REPORTS_VIEW, P.TICKET_CREATE, P.SERVICE_VIEW,
-              P.QA_VERIFY, P.PM_MANAGE, P.CONTRACT_VIEW, P.INCIDENT_MANAGE, P.ATTACH_UPLOAD, P.ALERTS_VIEW,
+              P.QA_VERIFY, P.QA_HOLD, P.PM_MANAGE, P.CONTRACT_VIEW, P.INCIDENT_MANAGE, P.ATTACH_UPLOAD, P.ALERTS_VIEW,
               P.STOCK_VIEW},
     Role.AUDITOR: {P.ASSET_VIEW, P.ASSET_EXPORT, P.FINANCE_VIEW, P.PERSONAL_VIEW, P.AUDIT_VIEW,
                    P.REPORTS_VIEW, P.SERVICE_VIEW, P.CONTRACT_VIEW, P.ALERTS_VIEW, P.GRN_VIEW, P.STOCK_VIEW},

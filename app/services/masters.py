@@ -67,6 +67,7 @@ SPECS: dict[str, MasterSpec] = {s.kind: s for s in [
                 FieldSpec("default_criticality", "Default criticality", "select", options=CRITICALITY_OPTIONS),
                 FieldSpec("required_fields", "Required asset fields", "json_list",
                           help="Asset fields that must be filled for this category"),
+                FieldSpec("safety_critical", "Safety-critical (QA hold when calibration is overdue)", "bool"),
                 FieldSpec("required_skills", "Skills an engineer needs to work on it", "skills",
                           help="Work orders on this category are assigned only to engineers holding every skill ticked")],
                [("full_name", "Category"), ("code", "Code"), ("asset_class", "Team"), ("useful_life_years", "Life (yrs)")],

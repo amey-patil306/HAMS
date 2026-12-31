@@ -40,8 +40,12 @@ def sync_asset_status(asset: Asset) -> None:
     if active and asset.status in (AssetStatus.IN_STORE.value, AssetStatus.IN_USE.value):
         set_status(asset, AssetStatus.UNDER_MAINTENANCE, EventType.TICKET, "Breakdown ticket open")
     elif not active and asset.status == AssetStatus.UNDER_MAINTENANCE.value:
-        set_status(asset, asset_svc.placement_status(asset.location, asset.department_id), EventType.TICKET,
-                   "All tickets resolved")
+        from .calibration import blocked_reason
+        if why := blocked_reason(asset):
+            set_status(asset, AssetStatus.ON_HOLD, EventType.TICKET, "All tickets resolved; on QA hold. " + why)
+        else:
+            set_status(asset, asset_svc.placement_status(asset.location, asset.department_id), EventType.TICKET,
+                       "All tickets resolved")
 
 
 def _code(code_id, kind: str, field: str) -> int | None:

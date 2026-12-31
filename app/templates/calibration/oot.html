@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, status_pill %}
+{% set title = "Out of tolerance " ~ inv.number %}
+{% block content %}
+<div class="two-col"><div>
+<div class="box tight"><table class="kv compact">
+  <tr><th>Instrument</th><td><a href="{{ url_for('assets.detail', asset_id=inv.asset.id) }}">{{ inv.asset.tag }}</a> — {{ inv.asset.name }} {{ status_pill(inv.asset.status) }}</td></tr>
+  <tr><th>Found on</th><td>{% if inv.work_order %}<a href="{{ url_for('service.work_order', wo_id=inv.work_order.id) }}">{{ inv.work_order.number }}</a>{% endif %} · {{ inv.detected_on|d }}</td></tr>
+  <tr><th>Findings</th><td>{{ inv.findings }}</td></tr>
+  <tr><th>Review window</th><td>{{ inv.last_pass_on|d if inv.last_pass_on else 'no earlier pass on record' }} → {{ inv.detected_on|d }}</td></tr>
+  <tr><th>Status</th><td><span class="pill {{ 'reject' if inv.status == 'open' else 'ok' }}">{{ inv.status|capitalize }}</span>{% if inv.closed_at %} · {{ inv.closed_by.full_name if inv.closed_by }} {{ inv.closed_at|dt }}{% endif %}</td></tr>
+  {% if inv.conclusion %}<tr><th>Conclusion</th><td>{{ inv.conclusion }}</td></tr>{% endif %}
+  {% if inv.incident %}<tr><th>CAPA</th><td><a href="{{ url_for('service.incident', incident_id=inv.incident.id) }}">{{ inv.incident.number }}</a> — {{ inv.incident.title }}</td></tr>{% endif %}
+</table></div>
+
+<div class="box tight"><h3>Impact review</h3>
+<table class="compact">
+  <tr><th>What</th><th>Decision</th></tr>
+  {% for imp in inv.impacts %}
+  <tr><td><div class="small muted">{{ imp.kind_label }}{% if imp.reference %} · {% if imp.work_order %}<a href="{{ url_for('service.work_order', wo_id=imp.work_order.id) }}">{{ imp.reference }}</a>{% else %}{{ imp.reference }}{% endif %}{% endif %}</div>{{ imp.description }}</td>
+    <td>{% if imp.decision != 'pending' %}<span class="pill {{ 'ok' if imp.decision == 'no_impact' else 'change' }}">{{ imp.decision_label }}</span>
+        <div class="small">{{ imp.note or '' }}</div><div class="small muted">{{ imp.decided_by.full_name if imp.decided_by }} · {{ imp.decided_at|dt }}</div>
+      {% elif inv.status == 'open' and can(P.QA_HOLD) %}
+        <form method="post" class="inline">{{ csrf() }}<input type="hidden" name="action" value="decide"><input type="hidden" name="impact_id" value="{{ imp.id }}">
+          <select name="decision" required aria-label="Decision"><option value="">Decide…</option>{% for k, l in decisions.items() if k != 'pending' %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select>
+          <input name="note" placeholder="Reason / action" maxlength="500" aria-label="Note">
+          <button type="submit" class="secondary">Record</button></form>
+        {% if imp.work_order %}<div class="small muted">"Repeat" brings {{ imp.asset.tag }}'s next calibration forward to today.</div>{% endif %}
+      {% else %}<span class="pill">Pending</span>{% endif %}</td></tr>
+  {% endfor %}
+</table></div>
+</div>
+
+<div class="actions-panel">
+{% if inv.status == 'open' and can(P.QA_HOLD) %}
+  <details open><summary>Add a procedure, lot or batch</summary><div>
+    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="add">
+      <label>Type<select name="kind">{% for k, l in kinds.items() %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
+      <label>Reference (e.g. lab run, batch no.)<input name="reference" maxlength="100"></label>
+      <label>What may be affected<textarea name="description" rows="2" required minlength="5"></textarea></label>
+      <div class="btn-row"><button type="submit">Add</button></div></form></div></details>
+  <details open><summary>Close the investigation</summary><div>
+    {% if inv.pending %}<p class="small muted">Decide every item first ({{ inv.pending }} pending).</p>{% else %}
+    <form method="post">{{ csrf() }}<input type="hidden" name="action" value="close">
+      <label>Conclusion<textarea name="conclusion" rows="3" required minlength="10"></textarea></label>
+      <label>Linked incident / CAPA record<select name="incident_id"><option value="">—</option>{% for i in incidents %}<option value="{{ i.id }}">{{ i.number }} — {{ i.title }}</option>{% endfor %}</select></label>
+      <div class="btn-row"><button type="submit">Close investigation</button></div></form>{% endif %}
+  </div></details>
+{% endif %}
+</div></div>
+{% endblock %}

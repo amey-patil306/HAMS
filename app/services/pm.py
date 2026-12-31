@@ -1,8 +1,9 @@
 """FR-13 PM, calibration and electrical-safety plans.
 
 Work orders are created automatically 30 days before the due date. Completing one records
-checklist results, engineer, certificate and pass/fail, then sets the next due date. A failed
-calibration or safety check puts the asset Out of service and opens a ticket."""
+checklist results, numeric readings against tolerances, engineer, certificate and pass/fail, then
+sets the next due date. A failed calibration or safety check puts the asset Out of service and opens a
+ticket. Calibration control (reference standards, holds, OOT) lives in services/calibration.py."""
 from __future__ import annotations
 
 import time
@@ -59,6 +60,8 @@ def generate(on: date | None = None) -> int:
                 db.session.flush()
                 open_pairs.add(key)
                 created += 1
+    from .calibration import enforce
+    enforce(on)  # FRS FR-5.1: hold safety-critical equipment whose calibration is overdue
     return created
 
 
@@ -77,7 +80,10 @@ def maybe_generate(min_interval_s: int = 600) -> None:
 
 
 def complete(wo: WorkOrder, *, results: dict[str, str], certificate_no: str | None, engineer_name: str | None,
-             completed_on: date, notes: str | None, user_id: int | None) -> WorkOrder | None:
+             completed_on: date, notes: str | None, user_id: int | None, readings: dict[str, tuple] | None = None,
+             reference_asset_id=None, reference_standard: str | None = None, reference_cert_no: str | None = None,
+             reference_cert_expiry: date | None = None, certificate_expires_on: date | None = None) -> WorkOrder | None:
+    from . import calibration as cal
     if wo.status != "open":
         raise RuleError("This work order is already closed.")
     if wo.asset.status == AssetStatus.DISPOSED.value:
@@ -90,8 +96,20 @@ def complete(wo: WorkOrder, *, results: dict[str, str], certificate_no: str | No
         raise RuleError("Completion date cannot be in the future.")
     if wo.plan_type in (PlanType.CALIBRATION.value, PlanType.SAFETY.value) and not (certificate_no or "").strip():
         raise RuleError("Enter the certificate / report number for calibration and safety checks.")
-    outcome = "fail" if any(v == "fail" for v in results.values()) else "pass"
+    wo_readings, reading_fail, oot = cal.evaluate(wo.plan.measurements or [], readings or {})
+    if wo.plan_type in (PlanType.CALIBRATION.value, PlanType.SAFETY.value):
+        cal.check_reference(wo, reference_asset_id=reference_asset_id, reference_standard=reference_standard,
+                            reference_cert_no=reference_cert_no, reference_cert_expiry=reference_cert_expiry,
+                            completed_on=completed_on)
+    next_due = advance(wo.plan, completed_on)
+    if certificate_expires_on is not None and certificate_expires_on <= completed_on:
+        raise RuleError("The certificate expiry must be after the date the work was done.")
+    outcome = "fail" if reading_fail or any(v == "fail" for v in results.values()) else "pass"
     wo.results = {c: results[c] for c in checklist}
+    wo.readings = wo_readings or None
+    wo.out_of_tolerance = oot
+    if wo.plan_type in (PlanType.CALIBRATION.value, PlanType.SAFETY.value):
+        wo.certificate_expires_on = certificate_expires_on or next_due
     wo.outcome = outcome
     wo.certificate_no = (certificate_no or "").strip() or None
     wo.engineer_name = (engineer_name or "").strip() or None
@@ -101,7 +119,7 @@ def complete(wo: WorkOrder, *, results: dict[str, str], certificate_no: str | No
     wo.status = "done"
     from .stock import release_for
     release_for(work_order=wo)
-    wo.next_due = advance(wo.plan, completed_on)
+    wo.next_due = next_due
     asset = wo.asset
     event(asset, EventType.WORK_ORDER, note=f"{wo.number} {wo.type_label}: {outcome.upper()}"
           + (f", certificate {wo.certificate_no}" if wo.certificate_no else "") + f"; next due {wo.next_due:%d-%m-%Y}")
@@ -110,9 +128,12 @@ def complete(wo: WorkOrder, *, results: dict[str, str], certificate_no: str | No
                 asset.status not in (AssetStatus.MISSING.value, AssetStatus.CONDEMNED.value):
             set_status(asset, AssetStatus.OUT_OF_SERVICE, EventType.WORK_ORDER,
                        f"Failed {wo.type_label.lower()} ({wo.number})")
-        ticket_svc.create(asset, problem=f"Failed {wo.type_label.lower()} {wo.number}: "
-                          + ", ".join(c for c, v in results.items() if v == "fail"),
+        failed = [c for c, v in results.items() if v == "fail"] + \
+            [n for n, r in wo_readings.items() if not (r["left_ok"] if r["left"] is not None else r["found_ok"])]
+        ticket_svc.create(asset, problem=f"Failed {wo.type_label.lower()} {wo.number}: " + ", ".join(failed),
                           priority=Priority.HIGH.value, user_id=user_id, source="pm_fail", work_order_id=wo.id)
+    if oot and wo.plan_type == PlanType.CALIBRATION.value:
+        cal.open_investigation(wo)  # FRS FR-5.2
     db.session.flush()
     generate()
     return wo

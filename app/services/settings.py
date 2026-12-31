@@ -42,6 +42,8 @@ DEFINITIONS = [
     SettingDef("skill_catalogue", "Engineer skills / certifications", (
         "High voltage\nImaging / radiation\nLife support\nMedical gases\nLasers\nNetworking"),
                "One per line. Set required skills on a category and held skills on each engineer.", multiline=True),
+    SettingDef("calibration_grace_days", "Days a safety-critical asset may run past its calibration due date", "0",
+               "After this, the asset is put on QA hold automatically and cannot be returned to service."),
     SettingDef("finance_approval_limit", "Disposals above this book value (₹) need Finance approval", "50000"),
 ]
 _BY_KEY = {d.key: d for d in DEFINITIONS}

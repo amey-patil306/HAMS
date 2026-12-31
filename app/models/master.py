@@ -71,6 +71,7 @@ class Category(MasterMixin, db.Model):
     required_fields: Mapped[list | None] = mapped_column(JSON, default=list)
     # Skills an engineer must hold to be assigned work on this category (EAMS FRS 9.1)
     required_skills: Mapped[list | None] = mapped_column(JSON, default=list)
+    safety_critical: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
 
     parent = relationship("Category", remote_side="Category.id", lazy="joined")
     __table_args__ = (Index("uq_category_parent_name_ci", text("coalesce(parent_id, 0)"), text("lower(name)"), unique=True),)

@@ -406,8 +406,12 @@ STATUS_ACTIONS: dict[str, StatusAction] = {a.key: a for a in [
     StatusAction("out_of_service", "Mark out of service (unsafe)", _fs(S.IN_STORE, S.IN_USE, S.UNDER_MAINTENANCE),
                  S.OUT_OF_SERVICE, "asset.status", danger=True),
     StatusAction("return_to_service", "Return to service (checked safe)", _fs(S.OUT_OF_SERVICE), None, "asset.status"),
-    StatusAction("mark_missing", "Mark missing", _fs(S.IN_STORE, S.IN_USE, S.UNDER_MAINTENANCE, S.OUT_OF_SERVICE),
-                 S.MISSING, "asset.move", danger=True),
+    StatusAction("mark_missing", "Mark missing", _fs(S.IN_STORE, S.IN_USE, S.UNDER_MAINTENANCE, S.OUT_OF_SERVICE,
+                                                     S.ON_HOLD), S.MISSING, "asset.move", danger=True),
+    # EAMS FRS: QA hold / release tags (FR-5.1)
+    StatusAction("qa_hold", "Place QA hold (quarantine)", _fs(S.IN_STORE, S.IN_USE, S.UNDER_MAINTENANCE, S.OUT_OF_SERVICE),
+                 S.ON_HOLD, "qa.hold", danger=True),
+    StatusAction("qa_release", "Release QA hold", _fs(S.ON_HOLD), None, "qa.hold"),
     StatusAction("mark_found", "Mark found", _fs(S.MISSING), None, "asset.move"),
 ]}
 
@@ -428,6 +432,10 @@ def change_status(asset: Asset, action_key: str, *, note: str) -> AssetEvent:
         raise AssetError("Passwords and recovery keys must not be recorded.")
     old = asset.status
     new = action.to or placement_status(asset.location, asset.department_id)
+    if new in (S.IN_STORE, S.IN_USE):
+        from .calibration import blocked_reason
+        if why := blocked_reason(asset):
+            raise AssetError(why)
     _set_status(asset, new)
     return _event(asset, EventType.STATUS, from_status=old, to_status=new.value, note=note.strip(),
                   from_department_id=asset.department_id, to_department_id=asset.department_id,

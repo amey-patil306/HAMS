@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager, tabs %}
+{% set title = "Out-of-tolerance investigations" %}
+{% block content %}
+{{ tabs([('open', 'Open'), ('closed', 'Closed'), ('all', 'All')], show, 'calibration.oot_list') }}
+<div class="box"><table class="compact">
+  <tr><th>OOT</th><th>Instrument</th><th>Found on</th><th>Detected</th><th>Since last pass</th><th>Items</th><th>Status</th></tr>
+  {% for i in page.items %}
+  <tr><td><a href="{{ url_for('calibration.oot', oot_id=i.id) }}">{{ i.number }}</a></td><td>{{ i.asset.tag }} {{ i.asset.name }}</td>
+    <td>{% if i.work_order %}<a href="{{ url_for('service.work_order', wo_id=i.work_order.id) }}">{{ i.work_order.number }}</a>{% endif %}</td>
+    <td>{{ i.detected_on|d }}</td><td>{{ i.last_pass_on|d if i.last_pass_on else '—' }}</td>
+    <td>{{ i.impacts|length }}{% if i.pending %} <span class="small muted">({{ i.pending }} pending)</span>{% endif %}</td>
+    <td><span class="pill {{ 'reject' if i.status == 'open' else 'ok' }}">{{ i.status|capitalize }}</span></td></tr>
+  {% else %}<tr><td colspan="7" class="muted">No investigations.</td></tr>{% endfor %}
+</table>{{ pager(page) }}</div>
+{% endblock %}
