@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% set title = "Telemetry & condition monitoring" %}
+{% block content %}
+<div class="box"><h3>Open breaches</h3><div class="table-wrap"><table class="compact">
+  <tr><th>Asset</th><th>Rule</th><th>Since</th><th>Last value</th><th>Ticket</th></tr>
+  {% for b in breaches %}
+  <tr><td><a href="{{ url_for('telemetry.asset', asset_id=b.asset.id, metric=b.rule.metric) }}">{{ b.asset.tag }}</a> {{ b.asset.name }}</td>
+    <td>{{ b.rule.name }} <span class="small muted">({{ b.rule.metric }} {{ b.rule.limits_label }})</span></td>
+    <td class="nowrap">{{ b.started_at|dt }}</td><td>{{ b.last_value.normalize() }} <span class="small muted">at {{ b.last_at|dt }}</span></td>
+    <td>{% if b.ticket %}<a href="{{ url_for('service.ticket', ticket_id=b.ticket.id) }}">{{ b.ticket.number }}</a> <span class="small muted">{{ b.ticket.status_label }}</span>{% else %}—{% endif %}</td></tr>
+  {% else %}<tr><td colspan="5" class="muted">Nothing outside its limits.</td></tr>{% endfor %}
+</table></div></div>
+
+<div class="box"><h3>Threshold rules {% if can(P.TELEMETRY_RULES) %}<a class="btn small" href="{{ url_for('telemetry.rule') }}">New rule</a>{% endif %}</h3>
+<div class="table-wrap"><table class="compact">
+  <tr><th>Rule</th><th>Applies to</th><th>Metric</th><th>Limits</th><th class="right">Readings in a row</th><th>On breach</th><th></th></tr>
+  {% for r in rules %}
+  <tr class="{{ '' if r.active else 'muted' }}"><td>{{ r.name }}{% if not r.active %} (off){% endif %}</td>
+    <td>{% if r.asset %}{{ r.asset.tag }}{% else %}every {{ r.model.name }}{% endif %}</td><td>{{ r.metric }}</td><td>{{ r.limits_label }}</td>
+    <td class="right">{{ r.persist_count }}</td><td>{{ actions[r.action] }} ({{ r.priority }})</td>
+    <td>{% if can(P.TELEMETRY_RULES) %}<a href="{{ url_for('telemetry.rule', rule_id=r.id) }}">Edit</a>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="muted">No rules yet.</td></tr>{% endfor %}
+</table></div>
+<p class="help">A breach opens only when the last N readings are all outside the limits, so a single spike raises nothing. It clears on the first reading back inside. Readings named hours, cycles or km go to the meter ledger and drive meter-based PM and units-of-production depreciation.</p></div>
+
+{% if can(P.API_KEYS) %}
+<div class="box"><h3>Gateway API keys</h3>
+<div class="table-wrap"><table class="compact">
+  <tr><th>Name</th><th>Key starts</th><th>Created</th><th>Last used</th><th>Status</th><th></th></tr>
+  {% for k in keys %}
+  <tr><td>{{ k.name }}</td><td><code>{{ k.prefix }}…</code></td><td class="nowrap">{{ k.created_at|dt }}{% if k.created_by %} by {{ k.created_by.full_name }}{% endif %}</td>
+    <td class="nowrap">{{ k.last_used_at|dt if k.last_used_at else 'never' }}</td>
+    <td>{% if k.active %}<span class="pill ok">Active</span>{% else %}<span class="pill reject">Revoked</span>{% endif %}</td>
+    <td>{% if k.active %}<form method="post" action="{{ url_for('telemetry.key_revoke', key_id=k.id) }}" class="inline">{{ csrf() }}<button type="submit" class="small danger">Revoke</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">No keys.</td></tr>{% endfor %}
+</table></div>
+<form method="post" action="{{ url_for('telemetry.key_new') }}" class="inline-form">{{ csrf() }}
+  <label>New key for<input name="name" required minlength="3" maxlength="100" placeholder="e.g. BMS gateway, Block A"></label>
+  <button type="submit">Issue key</button></form>
+<p class="help">Gateways post to <code>POST /api/v1/telemetry</code> with <code>Authorization: Bearer &lt;key&gt;</code> and a JSON body
+  <code>{"readings": [{"asset": "TAG", "metric": "temperature", "value": 7.9, "unit": "C", "at": "2026-12-31T10:15:00+05:30"}]}</code>
+  (up to 500 readings; <code>at</code> defaults to now). Only a hash of each key is stored.</p></div>
+{% endif %}
+{% endblock %}

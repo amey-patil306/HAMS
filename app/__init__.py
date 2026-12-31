@@ -17,6 +17,17 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 from .config import get_config  # noqa: E402
 from .extensions import csrf, db, login_manager, migrate  # noqa: E402
+from flask.sessions import SecureCookieSessionInterface  # noqa: E402
+
+
+class _NoApiSessionInterface(SecureCookieSessionInterface):
+    """The machine API (/api/...) is key-authenticated: never send it a session cookie."""
+
+    def save_session(self, app, session, response):
+        from flask import request
+        if request.path.startswith("/api/"):
+            return None
+        return super().save_session(app, session, response)
 
 __version__ = "1.0.0"
 
@@ -34,6 +45,7 @@ def create_app(config_name: str | None = None) -> Flask:
     migrate.init_app(app, db, directory=str(Path(__file__).resolve().parent.parent / "migrations"),
                      render_as_batch=True, compare_type=True)
     csrf.init_app(app)
+    app.session_interface = _NoApiSessionInterface()
     login_manager.init_app(app)
 
     from . import models  # noqa: F401  (register mappers)
@@ -67,9 +79,9 @@ def _load_user(token: str):
 
 def _register_blueprints(app: Flask) -> None:
     from .blueprints import (admin, assets, audit_log, auth, control, imports, main, masters, privacy,
-                            procurement, service, stock, calibration, support)
+                            procurement, service, stock, calibration, support, api, telemetry)
     for bp in (auth.bp, main.bp, assets.bp, masters.bp, admin.bp, imports.bp, audit_log.bp, privacy.bp,
-               service.bp, control.bp, procurement.bp, stock.bp, calibration.bp, support.bp):
+               service.bp, control.bp, procurement.bp, stock.bp, calibration.bp, support.bp, api.bp, telemetry.bp):
         app.register_blueprint(bp)
 
 
@@ -83,7 +95,7 @@ def _register_request_hooks(app: Flask) -> None:
     @app.before_request
     def _session_rules():
         session.permanent = True
-        if request.endpoint in ("static", "main.health"):
+        if request.endpoint in ("static", "main.health") or request.blueprint == "api":
             return None
         now = time.time()
         if current_user.is_authenticated:
@@ -113,7 +125,9 @@ def _register_request_hooks(app: Flask) -> None:
             "frame-ancestors 'none'; form-action 'self'; base-uri 'self'")
         if request.is_secure:
             resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
-        if current_user.is_authenticated:
+        if request.blueprint == "api":
+            resp.headers.setdefault("Cache-Control", "no-store")
+        elif current_user.is_authenticated:
             resp.headers.setdefault("Cache-Control", "no-store")
         return resp
 

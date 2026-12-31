@@ -30,6 +30,7 @@
     ('Breakdown tickets', 'service.tickets', 'wrench', can(P.SERVICE_VIEW) or can(P.TICKET_CREATE), ep.startswith('service.ticket') or ep == 'service.report_fault'),
     ('PM & calibration', 'service.work_orders', 'calendar', can(P.SERVICE_VIEW) or can(P.PM_MANAGE), ep in ('service.work_orders', 'service.work_order', 'service.plans', 'service.plan_edit')),
     ('Calibration & QA', 'calibration.register', 'shield', can(P.SERVICE_VIEW), ep.startswith('calibration.')),
+    ('Telemetry', 'telemetry.index', 'chart', can(P.SERVICE_VIEW), ep.startswith('telemetry.')),
     ('AMC / CMC', 'service.contracts', 'file', can(P.CONTRACT_VIEW), ep.startswith('service.contract')),
     ('Claims & vendors', 'support.claims', 'file', can(P.CONTRACT_VIEW), ep in ('support.claims', 'support.claim', 'support.claim_new', 'support.scorecard')),
     ('Swaps', 'support.swaps', 'transfer', can(P.SERVICE_VIEW), ep in ('support.swaps', 'support.swap_new')),

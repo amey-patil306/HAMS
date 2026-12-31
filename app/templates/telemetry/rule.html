@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf %}
+{% set title = ("Edit rule" if r else "New threshold rule") %}
+{% macro v(name, default='') %}{{ form.get(name) if form.get(name) is not none else (r[name] if r and r[name] is not none else default) }}{% endmacro %}
+{% block content %}
+<div class="box narrow"><form method="post">{{ csrf() }}
+  <label>Name<input name="name" required maxlength="120" value="{{ v('name') }}" placeholder="Vaccine fridge too warm"></label>
+  <label>Metric<input name="metric" required maxlength="30" value="{{ v('metric') }}" placeholder="temperature"></label>
+  <div class="grid-2">
+    <label>Lower limit<input name="min_value" inputmode="decimal" value="{{ r.min_value.normalize() if r and r.min_value is not none and not form else form.get('min_value', '') }}"></label>
+    <label>Upper limit<input name="max_value" inputmode="decimal" value="{{ r.max_value.normalize() if r and r.max_value is not none and not form else form.get('max_value', '') }}"></label>
+  </div>
+  <label>Breach after this many readings in a row<input type="number" name="persist_count" min="1" max="100" value="{{ v('persist_count', 3) }}"></label>
+  <label>Apply to every unit of model<select name="model_id"><option value="">—</option>
+    {% for m in models %}<option value="{{ m.id }}" {{ 'selected' if (v('model_id')|string) == (m.id|string) }}>{{ m.make.name ~ ' ' if m.make }}{{ m.name }}</option>{% endfor %}</select></label>
+  <label>…or to one asset (tag)<input name="asset_tag" value="{{ form.get('asset_tag') or (r.asset.tag if r and r.asset else '') }}"></label>
+  <label>On breach<select name="action">{% for k, l in actions.items() %}<option value="{{ k }}" {{ 'selected' if v('action', 'alert') == k }}>{{ l }}</option>{% endfor %}</select></label>
+  <label>Priority<select name="priority">{% for p in priorities %}<option value="{{ p }}" {{ 'selected' if v('priority', 'high') == p }}>{{ p|capitalize }}</option>{% endfor %}</select></label>
+  <label class="check"><input type="checkbox" name="active" value="1" {{ 'checked' if (not r and not form) or form.get('active') == '1' or (r and r.active and not form) }}> Active</label>
+  <div class="btn-row"><button type="submit">Save rule</button> <a class="btn secondary" href="{{ url_for('telemetry.index') }}">Cancel</a></div>
+  <p class="help">A draft breakdown ticket waits for a planner's approval, so a false alarm can be rejected. Only one telemetry ticket per asset is open at a time.</p>
+</form></div>
+{% endblock %}

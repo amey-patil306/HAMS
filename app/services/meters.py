@@ -123,3 +123,19 @@ def meters_for(asset: Asset) -> list[dict]:
 def history(asset: Asset, limit: int = 50) -> list[MeterReading]:
     return list(db.session.execute(select(MeterReading).where(MeterReading.asset_id == asset.id)
                                    .order_by(MeterReading.read_at.desc(), MeterReading.id.desc()).limit(limit)).scalars())
+
+
+def used_to(asset: Asset, meter: str, until: datetime | None = None) -> Decimal | None:
+    """Units used from the first reading up to `until`, across meter resets (EAMS FR-6.4 Units-of-Production).
+    None when there is no reading at all. A reset reading counts from zero."""
+    stmt = select(MeterReading).where(MeterReading.asset_id == asset.id, MeterReading.meter == meter)
+    if until is not None:
+        stmt = stmt.where(MeterReading.read_at <= until)
+    rows = list(db.session.execute(stmt.order_by(MeterReading.read_at, MeterReading.id)).scalars())
+    if not rows:
+        return None
+    used, prev = Decimal(0), rows[0].value
+    for r in rows[1:]:
+        used += r.value if r.reset else max(r.value - prev, Decimal(0))
+        prev = r.value
+    return used

@@ -143,6 +143,17 @@ def compute(user) -> list[Alert]:
                                  f"{c.asset.tag} — response time {c.contract.response_hours} h passed",
                                  url_for("support.claim", claim_id=c.id), None, dept(c.asset)))
 
+    # EAMS FR-4.6: telemetry readings persistently outside their limits
+    if can(P.SERVICE_VIEW):
+        from ..models import TelemetryBreach
+        for b in db.session.execute(select(TelemetryBreach).where(TelemetryBreach.status == "open",
+                                                                  TelemetryBreach.asset_id.in_(visible))).scalars():
+            out.append(Alert(f"telemetry:{b.id}", "Telemetry", b.rule.priority if b.rule.priority in ("critical", "high") else "medium",
+                             f"{b.asset.tag}: {b.rule.name}",
+                             f"{b.rule.metric} {b.last_value.normalize():f} outside {b.rule.limits_label}"
+                             + (f" · {b.ticket.number}" if b.ticket else ""),
+                             url_for("telemetry.asset", asset_id=b.asset.id, metric=b.rule.metric), None, dept(b.asset)))
+
     # Open recalls / safety incidents with units still pending
     if can(P.SERVICE_VIEW) or can(P.INCIDENT_MANAGE):
         from .incidents import pending

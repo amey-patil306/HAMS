@@ -44,7 +44,7 @@ Legend: **Done** = met by existing code · **Partial** = exists but short of the
 | FR-4.3 Rapid fault intake (QR) | **Done** | Symptom codes added (slice 3). |
 | FR-4.4 SLA & escalation | **Done (slice 3)** | Tier matrix, pause while pending parts, auto-assign / reassign, 3 escalation levels. |
 | FR-4.5 RCA (5-Why, failure codes, CAPA) | **Done (slice 3)** | Failure mode / cause / remedy codes, 5-Why, fishbone, CAPA link. |
-| FR-4.6 / 4.7 IoT telemetry & alerts | Gap | FRS Phase 3. |
+| FR-4.6 / 4.7 IoT telemetry & alerts | **Done (slice 7)** | REST ingest (`POST /api/v1/telemetry`, hashed gateway API keys); meter metrics feed the meter ledger; threshold rules per model or asset that breach only after N readings in a row, raise alerts or open a draft (pending-approval) ticket, and clear automatically. No predictive (ML) maintenance. |
 | FR-5.1 Calibration cycles | **Done (slice 4)** | Tolerances, as-found / as-left readings, reference standards (in-house or external) with certificate checks, certificate expiry; overdue safety-critical equipment held automatically and blocked from Active. |
 | FR-5.2 OOT impact | **Done (slice 4)** | OOT investigation lists calibrations done with the instrument and its period of use since the last pass; QA adds procedures / batches, decides each (repeat pulls re-calibration forward), closes with conclusion and CAPA link. |
 | FR-5.3 AMC / warranty tracking | **Done (slice 6)** | Contracts, visits, 90/60/30 renewal; warranty / AMC claims with response SLA and recoveries; vendor scorecard. |
@@ -56,7 +56,7 @@ Legend: **Done** = met by existing code · **Partial** = exists but short of the
 | FR-6.1 Multi-stock-point balances | **Done (slice 2)** | Lots by batch/expiry, bins, safety/reorder/max, order suggestion, alerts. |
 | FR-6.2 WO reservations & issues | **Done (slice 2)** | Reserve, FEFO issue, return-unused credit on tickets and work orders. |
 | FR-6.3 Chargebacks & markup | **Done (slices 2, 5b)** | Issues charged to the asset's department with stock-point markup and MRP cap; chargeback report by department. |
-| FR-6.4 Depreciation (SLM, WDV, UoP, period lock) | Partial | SLM/WDV with FY close; no Units-of-Production. |
+| FR-6.4 Depreciation (SLM, WDV, UoP, period lock) | **Done (slice 7)** | SLM / WDV / UOP (per-category meter and lifetime units, from the meter ledger, across resets) with FY close. |
 | FR-6.5 TCO roll-up | **Done (slice 5b)** | Capitalised cost + PM/CM labour + spares + external service + AMC share − salvage, per asset and per category. |
 | FR-7.1 WO lifecycle | **Done (slice 3)** | Full FRS sequence with role-gated steps; emergency path. |
 | FR-7.2 Offline mobile | Gap | FRS Phase 2. |
@@ -81,4 +81,5 @@ TLS (Caddy), backups: Done. AES-256 at rest: depends on disk encryption on the s
 4. Slice 4 — Calibration/QA role, block-on-overdue calibration, OOT impact (FR-5.1, 5.2). **Done.**
 5. Slice 5 — Meter-based PM, numeric tolerances (FR-4.1, 4.2); parent-child / BOM (FR-1.3); TCO (FR-6.5); KPIs. **Done.**
 6. Slice 6 — Swaps (FR-3.2), claims and vendor scorecard (FR-5.3), Idle / Standby. **Done.**
-7. Later (FRS Phases 2–3): offline mobile, ERP / SSO, telemetry / PdM.
+7. Slice 7 — Telemetry ingest and threshold rules (FR-4.6/4.7), Units-of-Production depreciation (FR-6.4). **Done.**
+8. Not built: offline mobile app (FR-7.2), live ERP / SSO connectors, capex / opex requests, OEE, predictive (ML) maintenance.
