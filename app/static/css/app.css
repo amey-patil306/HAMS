@@ -223,15 +223,16 @@ table.compact th { font-size: 11px; }
 .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 12px;
         font-weight: 650; background: var(--brand-50); color: var(--brand-700); white-space: nowrap; line-height: 1.6;
         border: 1px solid transparent; }
-.pill.in_store, .pill.in_use, .pill.under_maintenance, .pill.in_transit, .pill.out_of_service, .pill.missing,
+.pill.pending_commissioning, .pill.in_store, .pill.in_use, .pill.under_maintenance, .pill.in_transit, .pill.out_of_service, .pill.missing,
 .pill.condemned, .pill.disposed { padding-left: 8px; }
-.pill.in_store::before, .pill.in_use::before, .pill.under_maintenance::before, .pill.in_transit::before,
+.pill.pending_commissioning::before, .pill.in_store::before, .pill.in_use::before, .pill.under_maintenance::before, .pill.in_transit::before,
 .pill.out_of_service::before, .pill.missing::before, .pill.condemned::before, .pill.disposed::before {
   content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
 .pill.in_store { background: var(--info-bg); color: var(--info); }
 .pill.in_use, .pill.ok, .pill.add { background: var(--ok-bg); color: var(--ok); }
 .pill.under_maintenance, .pill.change { background: var(--warn-bg); color: var(--warn); }
 .pill.in_transit { background: var(--violet-bg); color: var(--violet); }
+.pill.pending_commissioning { background: var(--warn-bg); color: var(--warn); border: 1px dashed currentColor; }
 .pill.out_of_service, .pill.missing { background: var(--bad); color: #fff; }
 .pill.condemned, .pill.disposed, .pill.unchanged { background: #eef1f2; color: #5d6b6f; }
 .pill.reject { background: var(--bad-bg); color: var(--bad); }

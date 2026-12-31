@@ -12,7 +12,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from sqlalchemy import select
 
 from ..extensions import db
-from ..models import Asset, Disposal, DisposalStatus, FinancialYearClose
+from ..models import Asset, AssetStatus, Disposal, DisposalStatus, FinancialYearClose
 from .common import RuleError, today
 
 CENT = Decimal("0.01")
@@ -35,7 +35,12 @@ def fy_label(start_year: int) -> str:
 
 
 def capitalised_on(a: Asset) -> date | None:
-    return a.purchase_date or a.invoice_date or a.installation_date
+    """Depreciation start. Assets still in CWIP (pending commissioning) are not capitalised;
+    commissioned assets use their commissioning date (FRS FR-2.2); older records fall back
+    to purchase / invoice / installation date."""
+    if a.status == AssetStatus.PENDING_COMMISSIONING.value:
+        return None
+    return a.capitalised_on or a.purchase_date or a.invoice_date or a.installation_date
 
 
 def params(a: Asset) -> tuple[str, int, Decimal]:

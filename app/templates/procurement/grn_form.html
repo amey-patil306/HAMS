@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, select, field_error %}
+{% set title = ("Edit " ~ grn.number) if grn else "New goods received note (GRN)" %}
+{% macro val(v) %}{{ '' if v is none else (v.isoformat() if v is not string and v.isoformat is defined else v) }}{% endmacro %}
+{% block content %}
+<form method="post">{{ csrf() }}
+{% if errors.get('lines') %}<div class="flash error">{{ errors['lines'] }}</div>{% endif %}
+<div class="box">
+  <h3>Delivery</h3>
+  <div class="grid">
+    <label class="{{ 'has-error' if errors.get('supplier_id') }}">Supplier{{ select('supplier_id', suppliers, h.supplier_id or '', required=True) }}{{ field_error(errors, 'supplier_id') }}</label>
+    <label class="{{ 'has-error' if errors.get('grn_date') }}">GRN date (goods received)<input type="date" name="grn_date" required value="{{ val(h.grn_date) }}">{{ field_error(errors, 'grn_date') }}</label>
+    <label>Purchase order<input name="po_number" maxlength="60" value="{{ val(h.po_number) }}"></label>
+    <label>Invoice number<input name="invoice_number" maxlength="60" value="{{ val(h.invoice_number) }}"></label>
+    <label class="{{ 'has-error' if errors.get('invoice_date') }}">Invoice date<input type="date" name="invoice_date" value="{{ val(h.invoice_date) }}">{{ field_error(errors, 'invoice_date') }}</label>
+    <label class="{{ 'has-error' if errors.get('invoice_total') }}">Invoice total as printed (₹)<input name="invoice_total" inputmode="decimal" value="{{ val(h.invoice_total) }}">{{ field_error(errors, 'invoice_total') }}</label>
+  </div>
+  <h3>Tax and charges</h3>
+  <div class="grid">
+    <label>Unit prices<select name="tax_mode">{% for k, t in tax_modes.items() %}<option value="{{ k }}" {{ 'selected' if h.tax_mode == k }}>{{ t }}</option>{% endfor %}</select></label>
+    <label class="{{ 'has-error' if errors.get('freight') }}">Freight (₹)<input name="freight" inputmode="decimal" value="{{ val(h.freight) }}">{{ field_error(errors, 'freight') }}</label>
+    <label class="{{ 'has-error' if errors.get('installation') }}">Installation / other charges (₹)<input name="installation" inputmode="decimal" value="{{ val(h.installation) }}">{{ field_error(errors, 'installation') }}</label>
+    <label class="check"><input type="checkbox" name="itc_claimable" value="1" {{ 'checked' if h.itc_claimable in (true, '1', 'on') }}> GST input credit can be claimed (GST not added to asset cost)</label>
+  </div>
+  <p class="help">Freight and installation are spread over the lines in proportion to their value and added to the cost of each unit.</p>
+  <h3>Receiving</h3>
+  <div class="grid">
+    <label class="{{ 'has-error' if errors.get('location_id') }}">Received at (location){{ select('location_id', locations, h.location_id or '', blank='— None —') }}{{ field_error(errors, 'location_id') }}</label>
+    <label class="{{ 'has-error' if errors.get('department_id') }}">For department{{ select('department_id', departments, h.department_id or '', blank='— Store —') }}{{ field_error(errors, 'department_id') }}</label>
+  </div>
+  <label>Notes<textarea name="notes" rows="2">{{ val(h.notes) }}</textarea></label>
+</div>
+
+<h2>Lines</h2>
+<p class="help">An <b>asset</b> line becomes one tagged asset per unit when the GRN is posted. Give serial numbers one per line, in the same count as the quantity (or leave blank to add them later). Blank rows are ignored.</p>
+{% for ln in lines %}{% set n = loop.index %}{% set p = 'line' ~ n ~ '.' %}
+<div class="box tight">
+  <h3>Line {{ n }}</h3>
+  <div class="grid">
+    <label>Type<select name="l-{{ n }}-kind">{% for k, t in kinds.items() %}<option value="{{ k }}" {{ 'selected' if ln.kind == k }}>{{ t }}</option>{% endfor %}</select></label>
+    <label class="{{ 'has-error' if errors.get(p ~ 'description') }}">Description / asset name<input name="l-{{ n }}-description" maxlength="200" value="{{ val(ln.description) }}">{{ field_error(errors, p ~ 'description') }}</label>
+    <label class="{{ 'has-error' if errors.get(p ~ 'category_id') }}">Category{{ select('l-' ~ n ~ '-category_id', opts.category_id, ln.category_id or '') }}{{ field_error(errors, p ~ 'category_id') }}</label>
+    <label class="{{ 'has-error' if errors.get(p ~ 'sub_category_id') }}">Sub-category{{ select('l-' ~ n ~ '-sub_category_id', opts.sub_category_id, ln.sub_category_id or '', blank='— None —') }}{{ field_error(errors, p ~ 'sub_category_id') }}</label>
+    <label class="{{ 'has-error' if errors.get(p ~ 'make_id') }}">Make{{ select('l-' ~ n ~ '-make_id', opts.make_id, ln.make_id or '', blank='— None —') }}{{ field_error(errors, p ~ 'make_id') }}</label>
+    <label class="{{ 'has-error' if errors.get(p ~ 'model_id') }}">Model{{ select('l-' ~ n ~ '-model_id', opts.model_id, ln.model_id or '', blank='— None —') }}{{ field_error(errors, p ~ 'model_id') }}</label>
+    <label class="{{ 'has-error' if errors.get(p ~ 'quantity') }}">Quantity<input name="l-{{ n }}-quantity" type="number" min="1" value="{{ val(ln.quantity) }}">{{ field_error(errors, p ~ 'quantity') }}</label>
+    <label class="{{ 'has-error' if errors.get(p ~ 'unit_price') }}">Unit price (₹)<input name="l-{{ n }}-unit_price" inputmode="decimal" value="{{ val(ln.unit_price) }}">{{ field_error(errors, p ~ 'unit_price') }}</label>
+    <label class="{{ 'has-error' if errors.get(p ~ 'tax_percent') }}">GST %<input name="l-{{ n }}-tax_percent" inputmode="decimal" value="{{ val(ln.tax_percent) }}" placeholder="e.g. 12 or 18">{{ field_error(errors, p ~ 'tax_percent') }}</label>
+    <label class="{{ 'has-error' if errors.get(p ~ 'warranty_months') }}">Warranty (months, from commissioning)<input name="l-{{ n }}-warranty_months" type="number" min="1" max="240" value="{{ val(ln.warranty_months) }}">{{ field_error(errors, p ~ 'warranty_months') }}</label>
+  </div>
+  <label class="{{ 'has-error' if errors.get(p ~ 'serials') }}">Serial numbers (asset lines; one per line)<textarea name="l-{{ n }}-serials" rows="2">{{ val(ln.serials) }}</textarea>{{ field_error(errors, p ~ 'serials') }}</label>
+</div>
+{% endfor %}
+<div class="btn-row">
+  <button type="submit">Save draft</button>
+  <a class="btn secondary" href="{{ request.path }}?rows={{ (request.args.get('rows', 3)|int) + 5 }}">More blank rows</a>
+  <a class="btn secondary" href="{{ url_for('procurement.grn', grn_id=grn.id) if grn else url_for('procurement.grns') }}">Cancel</a>
+</div>
+<p class="help">"More blank rows" reloads the form; save your changes first.</p>
+</form>
+{% endblock %}

@@ -36,6 +36,9 @@ class Asset(TimestampMixin, db.Model):
     cost: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))  # exact rupees and paise
     funding_source: Mapped[str | None] = mapped_column(String(100))
     useful_life_years: Mapped[int | None] = mapped_column(Integer)
+    # FRS FR-2.1/2.2: the GRN line it arrived on, and the day commissioning moved it out of CWIP.
+    grn_line_id: Mapped[int | None] = mapped_column(ForeignKey("grn_line.id"), index=True)
+    capitalised_on: Mapped[date | None] = mapped_column(Date)
 
     # Technical
     installation_date: Mapped[date | None] = mapped_column(Date)
@@ -73,6 +76,7 @@ class Asset(TimestampMixin, db.Model):
     location = relationship("Location", lazy="joined")
     last_seen_by = relationship("User", foreign_keys=[last_seen_by_id])
     created_by = relationship("User", foreign_keys=[created_by_id])
+    grn_line = relationship("GrnLine", back_populates="assets")
     events = relationship("AssetEvent", back_populates="asset", order_by="AssetEvent.id.desc()",
                           lazy="dynamic")
 

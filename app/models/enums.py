@@ -31,6 +31,7 @@ ROLE_LABELS = {
 
 
 class AssetStatus(StrEnum):
+    PENDING_COMMISSIONING = "pending_commissioning"  # received on a GRN, held in CWIP (FRS FR-2.2)
     IN_STORE = "in_store"
     IN_USE = "in_use"
     IN_TRANSIT = "in_transit"
@@ -52,6 +53,7 @@ class AssetStatus(StrEnum):
 
 
 STATUS_LABELS = {
+    AssetStatus.PENDING_COMMISSIONING: "Pending commissioning (CWIP)",
     AssetStatus.IN_STORE: "In store",
     AssetStatus.IN_USE: "Allocated / In use",
     AssetStatus.IN_TRANSIT: "In transit",
@@ -96,6 +98,8 @@ class EventType(StrEnum):
     VERIFIED = "verified"
     DISPOSAL = "disposal"
     RECALL = "recall"
+    RECEIVED = "received"
+    COMMISSIONED = "commissioned"
 
     @property
     def label(self) -> str:
@@ -103,7 +107,8 @@ class EventType(StrEnum):
                 "status_changed": "Status changed", "location_seen": "Location update",
                 "correction": "Correction", "transfer": "Transfer", "ticket": "Breakdown ticket",
                 "work_order": "PM / calibration", "verified": "Physical verification",
-                "disposal": "Disposal", "recall": "Recall / incident"}[self.value]
+                "disposal": "Disposal", "recall": "Recall / incident",
+                "received": "Received on GRN", "commissioned": "Commissioning"}[self.value]
 
 
 class PrivacyRequestType(StrEnum):
@@ -193,3 +198,13 @@ class DisposalStatus(StrEnum):
     APPROVED = "approved"
     REJECTED = "rejected"
     DISPOSED = "disposed"
+
+
+class GrnStatus(StrEnum):
+    DRAFT = "draft"
+    POSTED = "posted"
+    CANCELLED = "cancelled"
+
+    @property
+    def label(self) -> str:
+        return self.value.capitalize()

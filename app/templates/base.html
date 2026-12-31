@@ -23,6 +23,8 @@
     ('Asset register', 'assets.index', 'box', true, ep.startswith('assets.') and ep != 'assets.create'),
     ('Register asset', 'assets.create', 'plus', can(P.ASSET_CREATE), ep == 'assets.create'),
     ('Import', 'imports.index', 'upload', can(P.IMPORT_RUN), ep.startswith('imports.')),
+    ('Goods received (GRN)', 'procurement.grns', 'file', can(P.GRN_VIEW), ep.startswith('procurement.grn')),
+    ('Commissioning (CWIP)', 'procurement.commissioning', 'check', can(P.ASSET_COMMISSION) or can(P.GRN_VIEW), ep in ('procurement.commissioning', 'procurement.commission')),
   ]),
   ('Service', [
     ('Breakdown tickets', 'service.tickets', 'wrench', can(P.SERVICE_VIEW) or can(P.TICKET_CREATE), ep.startswith('service.ticket') or ep == 'service.report_fault'),

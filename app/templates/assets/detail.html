@@ -18,6 +18,10 @@
   <small>This unit is affected and has no final action yet. Check with Biomedical before use.
   {% if can(P.SERVICE_VIEW) %}<a href="{{ url_for('service.incident', incident_id=inc.id) }}">Open the record</a>{% endif %}</small></div>
 {% endfor %}
+{% if asset.status == 'pending_commissioning' %}<div class="notice">Received{% if asset.grn_line %} on {% if can(P.GRN_VIEW) %}<a href="{{ url_for('procurement.grn', grn_id=asset.grn_line.grn_id) }}">{{ asset.grn_line.grn.number }}</a>{% else %}{{ asset.grn_line.grn.number }}{% endif %}{% endif %} and held in capital work in progress. It must pass commissioning before it is used or depreciated.
+  {% if can(P.ASSET_COMMISSION) %}<a href="{{ url_for('procurement.commission', asset_id=asset.id) }}">Commission now</a>{% endif %}</div>
+{% elif asset.grn_line and can(P.GRN_VIEW) %}<div class="small muted noprint">Received on <a href="{{ url_for('procurement.grn', grn_id=asset.grn_line.grn_id) }}">{{ asset.grn_line.grn.number }}</a>{% if asset.capitalised_on %}; commissioned and capitalised {{ asset.capitalised_on|d }}{% if can(P.ASSET_COMMISSION) %} (<a href="{{ url_for('procurement.commission', asset_id=asset.id) }}">commissioning record</a>){% endif %}{% endif %}.</div>
+{% endif %}
 {% if pending_transfer %}<div class="notice">In transit to <b>{{ pending_transfer.to_department.name }}</b>{% if pending_transfer.is_loan %} (loan until {{ pending_transfer.return_due|d }}){% endif %}, waiting for acceptance. <a href="{{ url_for('control.transfers') }}">Transfers</a></div>{% endif %}
 {% if open_disposal %}<div class="notice">Disposal request {{ open_disposal.status }}. <a href="{{ url_for('control.disposal', disposal_id=open_disposal.id) }}">Open</a></div>{% endif %}
 {% for t in open_tickets %}<div class="notice">Open ticket <a href="{{ url_for('service.ticket', ticket_id=t.id) }}">{{ t.number }}</a> ({{ t.priority_label }}, {{ t.status_enum.label }}): {{ t.problem }}</div>{% endfor %}
