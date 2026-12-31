@@ -213,3 +213,12 @@ def test_uop_category_master_validation(as_role, db, world):
     r = admin.post(f"/masters/category/{world['med'].id}/edit",
                    data={"name": world["med"].name, "asset_class": world["med"].asset_class, "depreciation_method": "UOP"})
     assert r.status_code == 200 and b"units expected" in r.data
+
+
+def test_num_filter_has_no_scientific_notation():
+    from app.utils import fmt_num
+    assert fmt_num(D("23890.00")) == "23890"
+    assert fmt_num(D("40.000")) == "40"
+    assert fmt_num(D("2.8000")) == "2.8"
+    assert fmt_num(D("0.25")) == "0.25"
+    assert fmt_num(None) == ""

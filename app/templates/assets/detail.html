@@ -84,7 +84,7 @@
     <div class="box tight"><h3>Recommended spares (BOM)</h3><table class="compact">
       <tr><th>Part</th><th class="right">Qty</th><th class="right">In stock</th><th>For</th><th></th></tr>
       {% for r in bom %}<tr><td><a href="{{ url_for('stock.part', part_id=r.line.part_id) }}">{{ r.line.part.code }}</a> {{ r.line.part.name }}{% if r.line.note %}<div class="small muted">{{ r.line.note }}</div>{% endif %}</td>
-        <td class="right">{{ r.line.qty.normalize() }}</td><td class="right">{% if r.on_hand <= 0 %}<span class="pill reject">0</span>{% else %}{{ r.on_hand.normalize() }}{% endif %}</td>
+        <td class="right">{{ r.line.qty|num }}</td><td class="right">{% if r.on_hand <= 0 %}<span class="pill reject">0</span>{% else %}{{ r.on_hand|num }}{% endif %}</td>
         <td class="small">{{ 'This asset' if r.scope == 'asset' else 'Every ' ~ (asset.model.name if asset.model else 'model') }}</td>
         <td>{% if can(P.PM_MANAGE) or can(P.STOCK_MANAGE) %}<form method="post" action="{{ url_for('assets.structure', asset_id=asset.id, action='bom_remove') }}">{{ csrf() }}<input type="hidden" name="line_id" value="{{ r.line.id }}"><button type="submit" class="linklike small">Remove</button></form>{% endif %}</td></tr>{% endfor %}
     </table></div>{% endif %}
@@ -96,12 +96,12 @@
     </table></div>{% endif %}
     {% if meters %}
     <div class="box tight"><h3>Meters <a class="small" href="{{ url_for('service.meters', asset_id=asset.id) }}">history →</a></h3>
-      <table class="compact">{% for m in meters %}<tr><th>{{ m.label }}</th><td class="right">{{ m.latest.value.normalize() if m.latest else '—' }}</td><td class="small muted">{{ m.latest.read_at|dt if m.latest else '' }}</td></tr>{% endfor %}</table>
+      <table class="compact">{% for m in meters %}<tr><th>{{ m.label }}</th><td class="right">{{ m.latest.value|num if m.latest else '—' }}</td><td class="small muted">{{ m.latest.read_at|dt if m.latest else '' }}</td></tr>{% endfor %}</table>
     </div>
     {% elif can(P.METER_LOG) and asset.status != 'disposed' %}<p class="small"><a href="{{ url_for('service.meters', asset_id=asset.id) }}">Log operating hours / cycles / km</a></p>{% endif %}
     {% if telemetry %}
     <div class="box tight"><h3>Telemetry <a class="small" href="{{ url_for('telemetry.asset', asset_id=asset.id) }}">history →</a></h3>
-      <table class="compact">{% for l in telemetry %}<tr><th>{{ l.metric }}</th><td class="right">{{ l.value.normalize() }}{{ ' ' ~ l.unit if l.unit }}</td><td class="small muted">{{ l.at|dt }}</td></tr>{% endfor %}</table></div>
+      <table class="compact">{% for l in telemetry %}<tr><th>{{ l.metric }}</th><td class="right">{{ l.value|num }}{{ ' ' ~ l.unit if l.unit }}</td><td class="small muted">{{ l.at|dt }}</td></tr>{% endfor %}</table></div>
     {% endif %}
     {% include "_attachments.html" with context %}
     <p class="small muted">Registered {{ asset.created_at|dt }}{% if asset.created_by %} by {{ asset.created_by.full_name }}{% endif %}{% if asset.import_batch_id %} (import #{{ asset.import_batch_id }}){% endif %}. Last changed {{ asset.updated_at|dt }}.</p>

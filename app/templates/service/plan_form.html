@@ -17,7 +17,7 @@
     <label>Every (calendar)<input name="frequency_value" type="number" min="1" value="{{ plan.frequency_value if plan and plan.frequency_value else (3 if not plan else '') }}"></label>
     <label>Unit<select name="frequency_unit"><option value="months" {{ 'selected' if not plan or plan.frequency_unit == 'months' }}>months</option><option value="days" {{ 'selected' if plan and plan.frequency_unit == 'days' }}>days</option></select></label>
     <label>Meter<select name="meter"><option value="">—</option>{% for k, l in meter_kinds.items() %}<option value="{{ k }}" {{ 'selected' if plan and plan.meter == k }}>{{ l }}</option>{% endfor %}</select></label>
-    <label>Every (meter)<input name="meter_interval" inputmode="decimal" value="{{ plan.meter_interval.normalize() if plan and plan.meter_interval else '' }}" placeholder="e.g. 500"></label>
+    <label>Every (meter)<input name="meter_interval" inputmode="decimal" value="{{ plan.meter_interval|num if plan and plan.meter_interval else '' }}" placeholder="e.g. 500"></label>
   </div>
   <label>Checklist (one item per line; start a line with [photo] to require photo proof)<textarea name="checklist" rows="6" required>{{ (plan.checklist or [])|join('\n') if plan }}</textarea></label>
   <label>Numeric readings and tolerances (optional, one per line)

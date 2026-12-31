@@ -6,13 +6,13 @@
 <div class="two-col"><div>
 <div class="box tight"><h3>Current readings</h3><table class="compact">
   <tr><th>Meter</th><th class="right">Reading</th><th>When</th><th class="right">Use per day (90 days)</th></tr>
-  {% for m in meters %}<tr><td>{{ m.label }}</td><td class="right">{{ m.latest.value.normalize() if m.latest else '—' }}</td>
+  {% for m in meters %}<tr><td>{{ m.label }}</td><td class="right">{{ m.latest.value|num if m.latest else '—' }}</td>
     <td>{{ m.latest.read_at|dt if m.latest else '' }}</td><td class="right">{{ '%.1f'|format(m.rate) if m.rate else '—' }}</td></tr>
   {% else %}<tr><td colspan="4" class="muted">No meters yet. Log the first reading.</td></tr>{% endfor %}
 </table></div>
 <div class="box tight"><h3>History</h3><table class="compact">
   <tr><th>When</th><th>Meter</th><th class="right">Reading</th><th>Source</th><th>By</th><th>Note</th></tr>
-  {% for r in rows %}<tr><td class="nowrap">{{ r.read_at|dt }}</td><td>{{ r.meter_label }}</td><td class="right">{{ r.value.normalize() }}{% if r.reset %} <span class="pill change">reset</span>{% endif %}</td>
+  {% for r in rows %}<tr><td class="nowrap">{{ r.read_at|dt }}</td><td>{{ r.meter_label }}</td><td class="right">{{ r.value|num }}{% if r.reset %} <span class="pill change">reset</span>{% endif %}</td>
     <td>{{ {'manual': 'Logged', 'work_order': 'Work order', 'api': 'Telemetry'}.get(r.source, r.source) }}</td><td>{{ r.user.full_name if r.user else 'System' }}</td><td class="small">{{ r.note or '' }}</td></tr>
   {% else %}<tr><td colspan="6" class="muted">No readings.</td></tr>{% endfor %}
 </table></div>

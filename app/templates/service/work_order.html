@@ -6,8 +6,8 @@
 <div class="box tight"><table class="kv compact">
   <tr><th>Asset</th><td><a href="{{ url_for('assets.detail', asset_id=wo.asset.id) }}">{{ wo.asset.tag }}</a> — {{ wo.asset.name }} {{ status_pill(wo.asset.status) }}</td></tr>
   <tr><th>Plan</th><td>{{ wo.plan.name }} · {{ wo.plan.frequency_label }}{% if wo.plan.agency %} · {{ wo.plan.agency }}{% endif %}</td></tr>
-  <tr><th>Due</th><td>{{ wo.due_date|d }}{% if wo.due_meter is not none %} or at {{ wo.due_meter.normalize() }} {{ meter_kinds[wo.plan.meter]|lower if wo.plan.meter in meter_kinds else '' }}{% endif %}{% if wo.due_reason == 'meter' %} <span class="pill change">meter</span>{% endif %}{% if wo.status == 'open' and wo.due_date < today %} <span class="pill reject">OVERDUE</span>{% endif %}
-    {% if meter_now %}<div class="small muted">Meter now: {{ meter_now.value.normalize() }} ({{ meter_now.read_at|dt }})</div>{% endif %}</td></tr>
+  <tr><th>Due</th><td>{{ wo.due_date|d }}{% if wo.due_meter is not none %} or at {{ wo.due_meter|num }} {{ meter_kinds[wo.plan.meter]|lower if wo.plan.meter in meter_kinds else '' }}{% endif %}{% if wo.due_reason == 'meter' %} <span class="pill change">meter</span>{% endif %}{% if wo.status == 'open' and wo.due_date < today %} <span class="pill reject">OVERDUE</span>{% endif %}
+    {% if meter_now %}<div class="small muted">Meter now: {{ meter_now.value|num }} ({{ meter_now.read_at|dt }})</div>{% endif %}</td></tr>
   {% if wo.status == 'done' %}
   <tr><th>Done</th><td>{{ wo.completed_on|d }} by {{ wo.engineer_name or (wo.completed_by.full_name if wo.completed_by) }} {% if not wo.done_on_time %}(late){% endif %}</td></tr>
   <tr><th>Result</th><td><span class="pill {{ 'ok' if wo.outcome == 'pass' else 'reject' }}">{{ wo.outcome|upper }}</span></td></tr>
@@ -16,7 +16,7 @@
     {% if wo.reference_asset %}<a href="{{ url_for('assets.detail', asset_id=wo.reference_asset.id) }}">{{ wo.reference_asset.tag }}</a> {{ wo.reference_asset.name }}{% else %}{{ wo.reference_standard }}{% endif %}
     {% if wo.reference_cert_no %}<span class="small muted">· cert {{ wo.reference_cert_no }}{% if wo.reference_cert_expiry %}, valid to {{ wo.reference_cert_expiry|d }}{% endif %}</span>{% endif %}</td></tr>{% endif %}
   {% if oot %}<tr><th>Out of tolerance</th><td><a href="{{ url_for('calibration.oot', oot_id=oot.id) }}">{{ oot.number }}</a> <span class="pill {{ 'reject' if oot.status == 'open' else 'ok' }}">{{ oot.status|capitalize }}</span></td></tr>{% endif %}
-  {% if wo.meter_at_completion is not none %}<tr><th>Meter at completion</th><td>{{ wo.meter_at_completion.normalize() }}</td></tr>{% endif %}
+  {% if wo.meter_at_completion is not none %}<tr><th>Meter at completion</th><td>{{ wo.meter_at_completion|num }}</td></tr>{% endif %}
   <tr><th>Next due</th><td>{{ next_due_label(wo) }}</td></tr>
   {% if wo.notes %}<tr><th>Notes</th><td>{{ wo.notes }}</td></tr>{% endif %}
   {% endif %}
