@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% from "_macros.html" import select %}
+{% set title = "Spare parts — stock balances" %}
+{% block content %}
+<div class="btn-row"><a class="btn secondary" href="{{ url_for('stock.parts') }}">Parts</a>
+  <a class="btn secondary" href="{{ url_for('stock.points') }}">Stock points</a>
+  <a class="btn secondary" href="{{ url_for('stock.moves') }}">Stock ledger</a>
+  {% if can(P.STOCK_MANAGE) %}<a class="btn" href="{{ url_for('stock.part_edit') }}">New part</a>{% endif %}</div>
+<div class="tabs">
+  <a href="{{ url_for('stock.index', point=request.args.get('point', ''), q=request.args.get('q', '')) }}" class="{{ 'active' if not state }}">All</a>
+  <a href="{{ url_for('stock.index', state='out', point=request.args.get('point', ''), q=request.args.get('q', '')) }}" class="{{ 'active' if state == 'out' }}">Out of stock ({{ counts.out }})</a>
+  <a href="{{ url_for('stock.index', state='low', point=request.args.get('point', ''), q=request.args.get('q', '')) }}" class="{{ 'active' if state == 'low' }}">At reorder level ({{ counts.low }})</a>
+  <a href="{{ url_for('stock.index', state='expiring', point=request.args.get('point', ''), q=request.args.get('q', '')) }}" class="{{ 'active' if state == 'expiring' }}">Expiring / expired ({{ counts.expiring }})</a>
+</div>
+<form class="filters" method="get"><input type="hidden" name="state" value="{{ state }}">
+  <input name="q" value="{{ request.args.get('q', '') }}" placeholder="Part code, name or group">
+  {{ select('point', points, request.args.get('point', ''), blank='All stock points') }}
+  <button type="submit">Filter</button>
+  {% if can(P.FINANCE_VIEW) %}<span class="spacer"></span><span>Stock value: <b>{{ value|money }}</b></span>{% endif %}</form>
+<div class="box"><div class="table-wrap"><table class="compact">
+  <tr><th>Part</th><th>Stock point</th><th>Bin</th><th class="right">On hand</th><th class="right">Reserved</th><th class="right">Available</th>
+    <th class="right">Reorder at</th><th class="right">Suggest order</th><th>Next expiry</th>{% if can(P.FINANCE_VIEW) %}<th class="right">Value</th>{% endif %}<th>State</th></tr>
+  {% for r in rows %}
+  <tr><td><a href="{{ url_for('stock.part', part_id=r.part.id) }}">{{ r.part.code }}</a><div class="small muted">{{ r.part.name }}</div></td>
+    <td>{{ r.stock_point.name }}</td><td class="small">{{ r.level.bin if r.level and r.level.bin else '' }}</td>
+    <td class="right">{{ fmt_qty(r.on_hand) }} {{ r.part.unit }}{% if r.expired_qty %}<div class="small bad">{{ fmt_qty(r.expired_qty) }} expired</div>{% endif %}</td>
+    <td class="right">{{ fmt_qty(r.reserved) }}</td><td class="right"><b>{{ fmt_qty(r.available) }}</b></td>
+    <td class="right">{{ fmt_qty(r.level.reorder_qty) if r.level else '—' }}</td>
+    <td class="right">{{ fmt_qty(r.suggested_order) if r.suggested_order else '' }}</td>
+    <td class="nowrap">{{ r.next_expiry|d if r.next_expiry }}</td>
+    {% if can(P.FINANCE_VIEW) %}<td class="right">{{ r.value|money }}</td>{% endif %}
+    <td><span class="pill {{ {'out': 'reject', 'low': 'change', 'expiring': 'change', 'ok': 'ok'}[r.state] }}">{{ {'out': 'Out of stock', 'low': 'Reorder', 'expiring': 'Expiry', 'ok': 'OK'}[r.state] }}</span></td></tr>
+  {% else %}<tr><td colspan="11" class="muted">No stock recorded. Add parts and stock points, then receive stock (or post a GRN with consumable lines).</td></tr>{% endfor %}
+</table></div></div>
+{% endblock %}

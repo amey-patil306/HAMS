@@ -12,6 +12,7 @@ from ..security import P, can, can_see_asset, or_search, refuse, require, scope_
 from ..services import attachments as att_svc
 from ..services import commissioning as com_svc
 from ..services import grn as grn_svc
+from ..services import stock as stock_svc
 from ..services import masters as master_svc
 from ..services.common import RuleError, today
 from ._helpers import paginate
@@ -82,7 +83,8 @@ def _render_form(grn: Grn | None, header: dict, lines: list[dict], errors: dict 
     return render_template("procurement/grn_form.html", grn=grn, h=header, lines=lines, errors=errors or {},
                            suppliers=master_svc.options("supplier", _int_or_none(header.get("supplier_id"))),
                            departments=master_svc.options("department"), locations=master_svc.options("location"),
-                           opts=_line_options(), tax_modes=grn_svc.TAX_MODES, kinds=grn_svc.LINE_KINDS)
+                           opts=_line_options(), tax_modes=grn_svc.TAX_MODES, kinds=grn_svc.LINE_KINDS,
+                           stock_points=stock_svc.options_points(), parts=stock_svc.options_parts())
 
 
 def _int_or_none(v) -> int | None:

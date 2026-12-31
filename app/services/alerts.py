@@ -132,6 +132,27 @@ def compute(user) -> list[Alert]:
                 out.append(Alert(f"disposal:{d.id}", "Disposal", "medium", f"Disposal of {d.asset.tag} awaiting approval",
                                  d.reason[:100], url_for("control.disposal", disposal_id=d.id)))
 
+    # Spare parts: out of stock, at reorder level, expired or expiring (FR-6.1)
+    if can(P.STOCK_MANAGE):
+        from .stock import balances, fmt_qty
+        for b in balances():
+            if b.state == "ok":
+                continue
+            url = url_for("stock.part", part_id=b.part.id)
+            if b.state in ("out", "low"):
+                out.append(Alert(f"stock:{b.part.id}:{b.stock_point.id}:{b.state}", "Spares",
+                                 "high" if b.state == "out" else "medium",
+                                 f"{b.part.code} {'out of stock' if b.state == 'out' else 'at reorder level'} at {b.stock_point.name}",
+                                 f"{b.part.name} · available {fmt_qty(b.available)} {b.part.unit}", url))
+            elif b.expired_qty:
+                out.append(Alert(f"stock-expired:{b.part.id}:{b.stock_point.id}:{b.expired_qty}", "Spares", "high",
+                                 f"{fmt_qty(b.expired_qty)} {b.part.unit} of {b.part.code} expired at {b.stock_point.name}",
+                                 "Remove from use and adjust the count", url))
+            else:
+                out.append(Alert(f"stock-expiry:{b.part.id}:{b.stock_point.id}:{b.next_expiry}", "Spares", "medium",
+                                 f"{b.part.code} at {b.stock_point.name} expires {b.next_expiry:%d-%m-%Y}", b.part.name, url,
+                                 b.next_expiry))
+
     acked = set(db.session.execute(select(AlertAck.alert_key).where(AlertAck.user_id == user.id)).scalars())
     out = [a for a in out if a.key not in acked]
     out.sort(key=lambda a: (not a.escalated, SEVERITY_ORDER.get(a.severity, 9), a.due or date.max))

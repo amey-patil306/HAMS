@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, select, field_error %}
+{% set title = ("Edit " ~ part.code) if part else "New spare part" %}
+{% macro v(name, default='') %}{{ form.get(name) if form.get(name) is not none else (default if default is not none else '') }}{% endmacro %}
+{% block content %}
+<div class="box narrow"><form method="post">{{ csrf() }}
+  <div class="grid-2">
+    <label class="{{ 'has-error' if errors.get('code') }}">Part code<input name="code" required maxlength="40" value="{{ v('code', part.code if part else '') }}">{{ field_error(errors, 'code') }}</label>
+    <label class="{{ 'has-error' if errors.get('name') }}">Name<input name="name" required maxlength="200" value="{{ v('name', part.name if part else '') }}">{{ field_error(errors, 'name') }}</label>
+    <label>Unit (nos, box, litre…)<input name="unit" maxlength="20" value="{{ v('unit', part.unit if part else 'nos') }}"></label>
+    <label>Group<input name="group" maxlength="60" value="{{ v('group', part.group if part else '') }}"></label>
+    <label>Make{{ select('make_id', makes, form.get('make_id') or (part.make_id if part else ''), blank='— None —') }}</label>
+    <div></div>
+    <label class="{{ 'has-error' if errors.get('standard_cost') }}">Standard cost per unit (₹)<input name="standard_cost" inputmode="decimal" value="{{ v('standard_cost', part.standard_cost if part and part.standard_cost is not none else '') }}">{{ field_error(errors, 'standard_cost') }}</label>
+    <label class="{{ 'has-error' if errors.get('mrp') }}">MRP / price cap per unit (₹)<input name="mrp" inputmode="decimal" value="{{ v('mrp', part.mrp if part and part.mrp is not none else '') }}">{{ field_error(errors, 'mrp') }}</label>
+  </div>
+  <label class="check"><input type="checkbox" name="is_consumable" value="1" {{ 'checked' if (form.get('is_consumable') if form else (part and part.is_consumable)) }}> Consumable (used up, not repaired)</label>
+  <label class="check"><input type="checkbox" name="tracks_batch" value="1" {{ 'checked' if (form.get('tracks_batch') if form else (part and part.tracks_batch)) }}> Batch number required on receipt</label>
+  <label class="check"><input type="checkbox" name="tracks_expiry" value="1" {{ 'checked' if (form.get('tracks_expiry') if form else (part and part.tracks_expiry)) }}> Expiry date required on receipt</label>
+  {% if part %}<label class="check"><input type="checkbox" name="active" value="1" {{ 'checked' if (form.get('active') if form else part.active) }}> Active</label>{% endif %}
+  <label>Notes<textarea name="notes" rows="2">{{ v('notes', part.notes if part and part.notes else '') }}</textarea></label>
+  <div class="btn-row"><button type="submit">Save</button> <a class="btn secondary" href="{{ url_for('stock.part', part_id=part.id) if part else url_for('stock.parts') }}">Cancel</a></div>
+  <p class="help">The standard cost is used when stock is received without a price (e.g. opening stock). Charge-backs are capped at the MRP.</p>
+</form></div>
+{% endblock %}

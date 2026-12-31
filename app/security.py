@@ -56,13 +56,17 @@ class P(StrEnum):
     GRN_VIEW = "grn.view"                  # see GRNs and the CWIP register
     GRN_MANAGE = "grn.manage"              # create, edit, post, cancel GRNs
     ASSET_COMMISSION = "asset.commission"  # record commissioning; a pass capitalises the asset
+    # EAMS FRS slice 2
+    STOCK_VIEW = "stock.view"              # balances, parts, ledger
+    STOCK_MANAGE = "stock.manage"          # parts, stock points, receipts, transfers, counts, reorder levels
+    STOCK_ISSUE = "stock.issue"            # reserve, issue and return spares against tickets / work orders
 
 
 _ALL = set(P)
 _ENGINEER = {P.ASSET_VIEW, P.ASSET_EDIT_TECH, P.ASSET_STATUS, P.ASSET_LOCATION, P.ASSET_EXPORT,
              P.PERSONAL_VIEW, P.LABELS_PRINT, P.REPORTS_VIEW, P.TICKET_CREATE, P.TICKET_MANAGE, P.SERVICE_VIEW,
              P.PM_MANAGE, P.CONTRACT_VIEW, P.CONTRACT_MANAGE, P.INCIDENT_MANAGE, P.VERIFY_RUN, P.ATTACH_UPLOAD,
-             P.ALERTS_VIEW, P.ASSET_COMMISSION}
+             P.ALERTS_VIEW, P.ASSET_COMMISSION, P.STOCK_VIEW, P.STOCK_ISSUE}
 ROLE_PERMISSIONS: dict[Role, set[P]] = {
     # Admin runs the system. Nobody, Admin included, can edit or delete audit records.
     Role.ADMIN: _ALL,
@@ -71,7 +75,7 @@ ROLE_PERMISSIONS: dict[Role, set[P]] = {
                  P.PERSONAL_VIEW, P.IMPORT_RUN, P.LABELS_PRINT, P.REPORTS_VIEW, P.TICKET_CREATE, P.SERVICE_VIEW,
                  P.CONTRACT_VIEW, P.CONTRACT_MANAGE, P.TRANSFER_REQUEST, P.TRANSFER_DECIDE, P.VERIFY_RUN,
                  P.VERIFY_SIGNOFF, P.DISPOSAL_REQUEST, P.DISPOSAL_APPROVE, P.DISPOSAL_COMPLETE, P.ATTACH_UPLOAD,
-                 P.ALERTS_VIEW, P.INCIDENT_MANAGE, P.GRN_VIEW, P.GRN_MANAGE},
+                 P.ALERTS_VIEW, P.INCIDENT_MANAGE, P.GRN_VIEW, P.GRN_MANAGE, P.STOCK_VIEW, P.STOCK_MANAGE, P.STOCK_ISSUE},
     Role.BIOMED: set(_ENGINEER),
     Role.IT: set(_ENGINEER),
     Role.INCHARGE: {P.ASSET_VIEW, P.ASSET_LOCATION, P.ASSET_EXPORT, P.PERSONAL_VIEW, P.REPORTS_VIEW,
@@ -79,9 +83,9 @@ ROLE_PERMISSIONS: dict[Role, set[P]] = {
                     P.VERIFY_SIGNOFF, P.ALERTS_VIEW},
     Role.STAFF: {P.ASSET_VIEW, P.ASSET_LOCATION, P.TICKET_CREATE, P.VERIFY_RUN},
     Role.FINANCE: {P.ASSET_VIEW, P.ASSET_EDIT_FINANCE, P.ASSET_EXPORT, P.FINANCE_VIEW, P.REPORTS_VIEW,
-                   P.CONTRACT_VIEW, P.DISPOSAL_APPROVE, P.DEPRECIATION_MANAGE, P.ALERTS_VIEW, P.GRN_VIEW},
+                   P.CONTRACT_VIEW, P.DISPOSAL_APPROVE, P.DEPRECIATION_MANAGE, P.ALERTS_VIEW, P.GRN_VIEW, P.STOCK_VIEW},
     Role.AUDITOR: {P.ASSET_VIEW, P.ASSET_EXPORT, P.FINANCE_VIEW, P.PERSONAL_VIEW, P.AUDIT_VIEW,
-                   P.REPORTS_VIEW, P.SERVICE_VIEW, P.CONTRACT_VIEW, P.ALERTS_VIEW, P.GRN_VIEW},
+                   P.REPORTS_VIEW, P.SERVICE_VIEW, P.CONTRACT_VIEW, P.ALERTS_VIEW, P.GRN_VIEW, P.STOCK_VIEW},
 }
 
 # Which assets a role may see at all.

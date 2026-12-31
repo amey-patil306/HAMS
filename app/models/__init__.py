@@ -6,6 +6,7 @@ from .enums import (AssetClass, AssetStatus, Criticality, EventType, ImportActio
                     PrivacyRequestStatus, PrivacyRequestType, Role, TicketStatus, Priority, PlanType,
                     IncidentKind, TransferStatus, DisposalStatus, GrnStatus)
 from .procurement import Commissioning, Grn, GrnLine
+from .stock import Part, Reservation, StockLevel, StockLot, StockMove, StockPoint
 from .master import AssetModel, Category, Department, ImportAlias, Location, Make, Supplier
 from .system import AuditEntry, ImportBatch, ImportRow, PrivacyRequest, Setting
 from .user import User, user_departments
@@ -17,5 +18,5 @@ __all__ = [
     "AlertAck", "Attachment", "Disposal", "FinancialYearClose", "Transfer", "Verification",
     "VerificationScan", "UNIT_ACTIONS", "Contract", "ContractVisit", "Incident", "IncidentAsset", "MaintenancePlan",
     "Ticket", "WorkOrder", "contract_assets", "TicketStatus", "Priority", "PlanType", "IncidentKind",
-    "TransferStatus", "DisposalStatus", "GrnStatus", "Grn", "GrnLine", "Commissioning", "AuditEntry", "ImportBatch", "ImportRow", "PrivacyRequest", "Setting", "User", "user_departments",
+    "TransferStatus", "DisposalStatus", "GrnStatus", "Grn", "GrnLine", "Commissioning", "Part", "Reservation", "StockLevel", "StockLot", "StockMove", "StockPoint", "AuditEntry", "ImportBatch", "ImportRow", "PrivacyRequest", "Setting", "User", "user_departments",
 ]

@@ -26,13 +26,14 @@
   <h3>Receiving</h3>
   <div class="grid">
     <label class="{{ 'has-error' if errors.get('location_id') }}">Received at (location){{ select('location_id', locations, h.location_id or '', blank='— None —') }}{{ field_error(errors, 'location_id') }}</label>
+    <label class="{{ 'has-error' if errors.get('stock_point_id') }}">Stock point for consumables{{ select('stock_point_id', stock_points, h.stock_point_id or '', blank='— None —') }}{{ field_error(errors, 'stock_point_id') }}</label>
     <label class="{{ 'has-error' if errors.get('department_id') }}">For department{{ select('department_id', departments, h.department_id or '', blank='— Store —') }}{{ field_error(errors, 'department_id') }}</label>
   </div>
   <label>Notes<textarea name="notes" rows="2">{{ val(h.notes) }}</textarea></label>
 </div>
 
 <h2>Lines</h2>
-<p class="help">An <b>asset</b> line becomes one tagged asset per unit when the GRN is posted. Give serial numbers one per line, in the same count as the quantity (or leave blank to add them later). Blank rows are ignored.</p>
+<p class="help">An <b>asset</b> line becomes one tagged asset per unit when the GRN is posted; a <b>consumable</b> line is received into the stock point as the chosen spare part. Give serial numbers one per line, in the same count as the quantity (or leave blank to add them later). Blank rows are ignored.</p>
 {% for ln in lines %}{% set n = loop.index %}{% set p = 'line' ~ n ~ '.' %}
 <div class="box tight">
   <h3>Line {{ n }}</h3>
@@ -47,6 +48,11 @@
     <label class="{{ 'has-error' if errors.get(p ~ 'unit_price') }}">Unit price (₹)<input name="l-{{ n }}-unit_price" inputmode="decimal" value="{{ val(ln.unit_price) }}">{{ field_error(errors, p ~ 'unit_price') }}</label>
     <label class="{{ 'has-error' if errors.get(p ~ 'tax_percent') }}">GST %<input name="l-{{ n }}-tax_percent" inputmode="decimal" value="{{ val(ln.tax_percent) }}" placeholder="e.g. 12 or 18">{{ field_error(errors, p ~ 'tax_percent') }}</label>
     <label class="{{ 'has-error' if errors.get(p ~ 'warranty_months') }}">Warranty (months, from commissioning)<input name="l-{{ n }}-warranty_months" type="number" min="1" max="240" value="{{ val(ln.warranty_months) }}">{{ field_error(errors, p ~ 'warranty_months') }}</label>
+  </div>
+  <div class="grid">
+    <label class="{{ 'has-error' if errors.get(p ~ 'part_id') }}">Spare part (consumable lines){{ select('l-' ~ n ~ '-part_id', parts, ln.part_id or '', blank='— None —') }}{{ field_error(errors, p ~ 'part_id') }}</label>
+    <label>Batch no. (consumables)<input name="l-{{ n }}-batch_no" maxlength="60" value="{{ val(ln.batch_no) }}"></label>
+    <label class="{{ 'has-error' if errors.get(p ~ 'expiry_date') }}">Expiry (consumables)<input type="date" name="l-{{ n }}-expiry_date" value="{{ val(ln.expiry_date) }}">{{ field_error(errors, p ~ 'expiry_date') }}</label>
   </div>
   <label class="{{ 'has-error' if errors.get(p ~ 'serials') }}">Serial numbers (asset lines; one per line)<textarea name="l-{{ n }}-serials" rows="2">{{ val(ln.serials) }}</textarea>{{ field_error(errors, p ~ 'serials') }}</label>
 </div>

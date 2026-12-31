@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, select %}
+{% set title = part.code ~ " — " ~ part.name %}
+{% block content %}
+<div class="detail-head"><div>
+  <h1><span class="tag">{{ part.code }}</span>{{ part.name }}</h1>
+  <p class="small muted">{{ part.unit }}{% if part.group %} · {{ part.group }}{% endif %}{% if part.make %} · {{ part.make.name }}{% endif %} ·
+    {{ 'Consumable' if part.is_consumable else 'Spare' }}{% if part.tracks_batch %} · batch tracked{% endif %}{% if part.tracks_expiry %} · expiry tracked{% endif %}
+    {% if can(P.FINANCE_VIEW) %}{% if part.standard_cost is not none %} · std cost {{ part.standard_cost|money }}{% endif %}{% if part.mrp is not none %} · MRP {{ part.mrp|money }}{% endif %}{% endif %}</p></div>
+  <div class="btn-row noprint">{% if can(P.STOCK_MANAGE) %}<a class="btn secondary" href="{{ url_for('stock.part_edit', part_id=part.id) }}">Edit</a>{% endif %}
+    <a class="btn secondary" href="{{ url_for('stock.moves', part=part.id) }}">Full ledger</a></div></div>
+
+<div class="two-col"><div>
+<div class="box tight"><h3>Balances</h3><table class="compact">
+  <tr><th>Stock point</th><th>Bin</th><th class="right">On hand</th><th class="right">Reserved</th><th class="right">Available</th><th class="right">Safety / reorder / max</th><th>State</th></tr>
+  {% for b in balances %}<tr><td>{{ b.stock_point.name }}</td><td>{{ b.level.bin if b.level and b.level.bin else '' }}</td><td class="right">{{ fmt_qty(b.on_hand) }}</td>
+    <td class="right">{{ fmt_qty(b.reserved) }}</td><td class="right"><b>{{ fmt_qty(b.available) }}</b></td>
+    <td class="right small">{% if b.level %}{{ fmt_qty(b.level.min_qty) }} / {{ fmt_qty(b.level.reorder_qty) }} / {{ fmt_qty(b.level.max_qty) if b.level.max_qty is not none else '—' }}{% else %}—{% endif %}</td>
+    <td><span class="pill {{ {'out': 'reject', 'low': 'change', 'expiring': 'change', 'ok': 'ok'}[b.state] }}">{{ b.state|capitalize }}</span></td></tr>
+  {% else %}<tr><td colspan="7" class="muted">No stock.</td></tr>{% endfor %}</table></div>
+
+<div class="box tight"><h3>Lots</h3><table class="compact">
+  <tr><th>Stock point</th><th>Batch</th><th>Expiry</th><th class="right">Qty</th>{% if can(P.FINANCE_VIEW) %}<th class="right">Unit cost</th>{% endif %}{% if can(P.STOCK_MANAGE) %}<th>Physical count</th>{% endif %}</tr>
+  {% for l in lots %}<tr><td>{{ l.stock_point.name }}</td><td>{{ l.batch_no or '' }}</td>
+    <td>{% if l.expiry_date %}{{ l.expiry_date|d }}{% if l.expiry_date < today_date %} <span class="pill reject">expired</span>{% endif %}{% endif %}</td>
+    <td class="right">{{ fmt_qty(l.qty) }}</td>{% if can(P.FINANCE_VIEW) %}<td class="right">{{ l.unit_cost|money }}</td>{% endif %}
+    {% if can(P.STOCK_MANAGE) %}<td><form method="post" action="{{ url_for('stock.part_action', part_id=part.id, action='adjust') }}" class="inline">{{ csrf() }}
+      <input type="hidden" name="lot_id" value="{{ l.id }}"><input name="counted" size="5" class="small" inputmode="decimal" placeholder="counted" required aria-label="Counted quantity">
+      <input name="reason" size="12" class="small" placeholder="reason" required minlength="3" aria-label="Reason"><button class="small secondary" type="submit">Set</button></form></td>{% endif %}</tr>
+  {% else %}<tr><td colspan="6" class="muted">No lots on hand.</td></tr>{% endfor %}</table></div>
+
+{% if reservations %}<div class="box tight"><h3>Open reservations</h3><table class="compact">
+  {% for r in reservations %}<tr><td>{{ r.stock_point.name }}</td><td class="right">{{ fmt_qty(r.open_qty) }} {{ part.unit }}</td>
+    <td>{% if r.ticket %}<a href="{{ url_for('service.ticket', ticket_id=r.ticket_id) }}">{{ r.ticket.number }}</a>{% else %}<a href="{{ url_for('service.work_order', wo_id=r.work_order_id) }}">{{ r.work_order.number }}</a>{% endif %}</td></tr>{% endfor %}
+</table></div>{% endif %}
+
+<div class="box tight"><h3>Recent movements</h3><table class="compact">
+  <tr><th>When</th><th>Movement</th><th>Stock point</th><th class="right">Qty</th><th>For</th><th>By</th></tr>
+  {% for m in recent %}<tr><td class="nowrap">{{ m.at|dt }}</td><td>{{ m.kind_label }}</td><td>{{ m.stock_point.name }}</td><td class="right">{{ fmt_qty(m.qty) }}</td>
+    <td class="small">{% if m.ticket %}{{ m.ticket.number }}{% elif m.work_order %}{{ m.work_order.number }}{% endif %}{% if m.asset %} · {{ m.asset.tag }}{% endif %}{{ (' · ' ~ m.note) if m.note }}</td><td>{{ m.user.full_name if m.user else 'System' }}</td></tr>
+  {% else %}<tr><td colspan="6" class="muted">No movements.</td></tr>{% endfor %}</table></div>
+</div>
+
+<div class="actions-panel noprint">
+{% if can(P.STOCK_MANAGE) and points %}
+  <details open><summary>Receive stock</summary><div>
+    <form method="post" action="{{ url_for('stock.part_action', part_id=part.id, action='receive') }}">{{ csrf() }}
+      <label>Into stock point{{ select('stock_point_id', points, points[0][0] if points|length == 1 else '', required=True) }}</label>
+      <label>Quantity<input name="qty" inputmode="decimal" required></label>
+      <label>Unit cost (₹; blank = standard cost)<input name="unit_cost" inputmode="decimal"></label>
+      <label>Batch no.{% if part.tracks_batch %} (required){% endif %}<input name="batch_no" maxlength="60" {{ 'required' if part.tracks_batch }}></label>
+      <label>Expiry{% if part.tracks_expiry %} (required){% endif %}<input type="date" name="expiry_date" {{ 'required' if part.tracks_expiry }}></label>
+      <label>Note (e.g. opening stock, local purchase)<input name="note" maxlength="300"></label>
+      <div class="btn-row"><button type="submit">Receive</button></div>
+      <p class="help">Supplier deliveries with an invoice should come in through a GRN.</p>
+    </form></div></details>
+  <details><summary>Transfer between stock points</summary><div>
+    <form method="post" action="{{ url_for('stock.part_action', part_id=part.id, action='transfer') }}">{{ csrf() }}
+      <label>From{{ select('stock_point_id', points, '', required=True) }}</label>
+      <label>To{{ select('to_stock_point_id', points, '', required=True) }}</label>
+      <label>Quantity<input name="qty" inputmode="decimal" required></label>
+      <label>Note<input name="note" maxlength="300"></label>
+      <div class="btn-row"><button type="submit">Transfer</button></div></form></div></details>
+  <details><summary>Bin and reorder levels</summary><div>
+    <form method="post" action="{{ url_for('stock.part_action', part_id=part.id, action='level') }}">{{ csrf() }}
+      <label>Stock point{{ select('stock_point_id', points, '', required=True) }}</label>
+      <label>Bin / rack<input name="bin" maxlength="40"></label>
+      <label>Safety stock<input name="min_qty" inputmode="decimal" value="0"></label>
+      <label>Reorder level<input name="reorder_qty" inputmode="decimal" value="0"></label>
+      <label>Maximum (for order suggestion)<input name="max_qty" inputmode="decimal"></label>
+      <div class="btn-row"><button type="submit">Save levels</button></div></form></div></details>
+{% elif can(P.STOCK_MANAGE) %}
+  <div class="notice">Create a <a href="{{ url_for('stock.points') }}">stock point</a> first.</div>
+{% endif %}
+</div></div>
+{% endblock %}

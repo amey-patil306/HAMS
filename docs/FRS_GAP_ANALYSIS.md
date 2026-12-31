@@ -27,9 +27,9 @@ Legend: **Done** = met by existing code · **Partial** = exists but short of the
 | FR-1.1 Unique tagging, QR, RFID, serial match | Done | Tags `CHRC/<CAT>/<SUB>/0001`, QR labels, RFID field. DataMatrix not offered. |
 | FR-1.2 Mandatory attributes | Partial | Criticality is High/Medium/Low (FRS: A/B/C — same three tiers). GRN reference added in slice 1. |
 | FR-1.3 Parent-child & BOM links | Gap | No parent asset / spare BOM. |
-| **FR-2.1 GRN ingestion (tax incl./excl., freight, line split)** | **Slice 1** | |
-| **FR-2.2 CWIP → fixed asset on commissioning** | **Slice 1** | |
-| **FR-2.3 Commissioning checklist gates Active** | **Slice 1** | |
+| FR-2.1 GRN ingestion | **Done (slice 1)** | |
+| FR-2.2 CWIP → fixed asset | **Done (slice 1)** | |
+| FR-2.3 Commissioning gate | **Done (slice 1)** | |
 | 4.1 Lifecycle states | Partial | Adds *Pending commissioning* (slice 1). No separate *Idle / Standby*, *Quarantined*. |
 | FR-3.1 Transfers with approval | Done | No gate pass / runtime capture. |
 | FR-3.2 Loaner workflow | Partial | Loans with due-back; no swap / auto-restore of primary. |
@@ -53,9 +53,9 @@ Legend: **Done** = met by existing code · **Partial** = exists but short of the
 
 | Req | Status | Notes |
 |---|---|---|
-| FR-6.1 Multi-stock-point balances | Gap | FRS Phase 1 ("basic spare issue"). |
-| FR-6.2 WO reservations & issues | Gap | Ticket has free-text parts only. |
-| FR-6.3 Chargebacks & markup | Gap | |
+| FR-6.1 Multi-stock-point balances | **Done (slice 2)** | Lots by batch/expiry, bins, safety/reorder/max, order suggestion, alerts. |
+| FR-6.2 WO reservations & issues | **Done (slice 2)** | Reserve, FEFO issue, return-unused credit on tickets and work orders. |
+| FR-6.3 Chargebacks & markup | Partial (slice 2) | Issues charged to the asset's department with stock-point markup and MRP cap; chargeback report in slice 5. |
 | FR-6.4 Depreciation (SLM, WDV, UoP, period lock) | Partial | SLM/WDV with FY close; no Units-of-Production. |
 | FR-6.5 TCO roll-up | Partial | Ticket cost exists; no aggregated TCO. |
 | FR-7.1 WO lifecycle | Partial | Ticket lifecycle is close; no Approved / QA Verified steps. |
@@ -69,8 +69,8 @@ TLS (Caddy), backups: Done. AES-256 at rest: depends on disk encryption on the s
 
 ## Build order
 
-1. **Slice 1 — GRN onboarding, CWIP, commissioning (FR-2.1–2.3).** ← in progress
-2. Slice 2 — Spare parts: stock points, balances, reservations and issue against tickets / WOs (FR-6.1, 6.2).
+1. Slice 1 — GRN onboarding, CWIP, commissioning (FR-2.1–2.3). **Done.**
+2. Slice 2 — Spare parts: stock points, balances, reservations and issue against tickets / WOs (FR-6.1, 6.2). **Done.**
 3. Slice 3 — WO lifecycle with approvals, QA verification and sign-offs (FR-7.1, 7.3); SLA timers & escalation (FR-4.4).
 4. Slice 4 — Calibration/QA role, block-on-overdue calibration, OOT impact (FR-5.1, 5.2).
 5. Slice 5 — Meter-based PM, numeric tolerances (FR-4.1, 4.2); parent-child / BOM (FR-1.3); TCO (FR-6.5).

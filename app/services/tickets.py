@@ -89,6 +89,8 @@ def resolve(t: Ticket, *, work_done: str, parts: str | None, cost) -> None:
     t.parts = (parts or "").strip() or t.parts
     t.cost = asset_svc.parse_decimal(cost) if cost not in (None, "") else t.cost
     t.status = TicketStatus.RESOLVED.value
+    from .stock import release_for
+    release_for(ticket=t)  # unused reserved spares go back to free stock
     event(t.asset, EventType.TICKET, note=f"{t.number} resolved: {work_done.strip()[:150]}")
     sync_asset_status(t.asset)
 
