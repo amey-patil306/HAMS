@@ -30,6 +30,6 @@
       <span class="help">Engineers are assigned work on equipment only if they hold every skill its category needs.</span></div>
   </div>
   {% if not user %}<p class="help">A one-time password is generated and shown once after saving. The person must change it at first sign-in.</p>{% endif %}
-  <div class="btn-row"><button type="submit">Save</button><a class="btn secondary" href="{{ url_for('admin.users') }}">Cancel</a></div>
+  <div class="btn-row form-actions"><button type="submit">Save</button><a class="btn secondary" href="{{ url_for('admin.users') }}">Cancel</a></div>
 </form>
 {% endblock %}

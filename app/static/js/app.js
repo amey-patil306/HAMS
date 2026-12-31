@@ -38,21 +38,91 @@
     });
   });
 
-  // Confirm before dangerous actions
+  // Confirm before dangerous actions: an accessible in-page dialog (falls back to window.confirm).
+  var DANGER = /delete|dispose|condemn|revoke|reject|remove|cancel|discard|merge|close year|erase|purge/i;
+  function svgIcon(name) {
+    var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"), use = document.createElementNS(ns, "use");
+    svg.setAttribute("class", "ico"); svg.setAttribute("aria-hidden", "true");
+    use.setAttribute("href", "#i-" + name); svg.appendChild(use);
+    return svg;
+  }
+  function askConfirm(message, submitter, onYes) {
+    if (typeof HTMLDialogElement !== "function") { if (window.confirm(message)) { onYes(); } return; }
+    var label = (submitter && submitter.textContent.trim()) || "Continue";
+    var danger = (submitter && submitter.classList.contains("danger")) || DANGER.test(label + " " + message);
+    var dlg = document.createElement("dialog");
+    dlg.className = "confirm";
+    dlg.setAttribute("aria-labelledby", "dlg-title");
+    dlg.setAttribute("aria-describedby", "dlg-text");
+    var body = document.createElement("div"); body.className = "dlg-body";
+    var ico = document.createElement("div"); ico.className = "dlg-ico" + (danger ? " danger" : ""); ico.appendChild(svgIcon("alert"));
+    var txt = document.createElement("div");
+    var h = document.createElement("h2"); h.id = "dlg-title"; h.textContent = "Please confirm";
+    var p = document.createElement("p"); p.id = "dlg-text"; p.textContent = message;
+    txt.appendChild(h); txt.appendChild(p); body.appendChild(ico); body.appendChild(txt);
+    var actions = document.createElement("div"); actions.className = "dlg-actions";
+    var no = document.createElement("button"); no.type = "button"; no.className = "secondary"; no.textContent = "Cancel";
+    var yes = document.createElement("button"); yes.type = "button"; yes.className = danger ? "danger" : ""; yes.textContent = label;
+    actions.appendChild(no); actions.appendChild(yes);
+    dlg.appendChild(body); dlg.appendChild(actions);
+    document.body.appendChild(dlg);
+    var done = function () { dlg.close(); dlg.remove(); if (submitter) { submitter.focus(); } };
+    no.addEventListener("click", done);
+    dlg.addEventListener("cancel", function (e) { e.preventDefault(); done(); });
+    dlg.addEventListener("click", function (e) { if (e.target === dlg) { done(); } });
+    yes.addEventListener("click", function () { dlg.close(); dlg.remove(); onYes(); });
+    dlg.showModal();
+    no.focus();
+  }
   document.querySelectorAll("form[data-confirm]").forEach(function (form) {
     form.addEventListener("submit", function (e) {
-      if (!window.confirm(form.getAttribute("data-confirm"))) { e.preventDefault(); }
+      if (form.dataset.confirmed === "1") { return; }
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      var submitter = e.submitter || form.querySelector("button[type=submit], button:not([type])");
+      askConfirm(form.getAttribute("data-confirm"), submitter, function () {
+        form.dataset.confirmed = "1";
+        if (form.requestSubmit) { form.requestSubmit(submitter && submitter.form === form ? submitter : undefined); }
+        else { form.submit(); }
+      });
     });
   });
 
-  // Prevent double submit
+  // Prevent double submit, and show which button is working
   document.querySelectorAll("form").forEach(function (form) {
-    form.addEventListener("submit", function () {
-      if (form.method.toLowerCase() !== "post") { return; }
+    form.addEventListener("submit", function (e) {
+      if (e.defaultPrevented || form.method.toLowerCase() !== "post") { return; }
+      var submitter = e.submitter;
       setTimeout(function () {
         form.querySelectorAll("button[type=submit], button:not([type])").forEach(function (b) { b.disabled = true; });
+        if (submitter && submitter.tagName === "BUTTON" && !submitter.classList.contains("linklike")) {
+          submitter.classList.add("is-loading");
+          submitter.setAttribute("aria-busy", "true");
+        }
       }, 0);
     });
+  });
+  // Coming back with the browser's Back button must not leave buttons stuck in "working".
+  window.addEventListener("pageshow", function (e) {
+    if (!e.persisted) { return; }
+    document.querySelectorAll("button.is-loading, button[disabled]").forEach(function (b) {
+      b.classList.remove("is-loading"); b.removeAttribute("aria-busy"); b.disabled = false;
+    });
+    document.querySelectorAll("form[data-confirmed]").forEach(function (f) { delete f.dataset.confirmed; });
+  });
+
+  // Notifications: dismissible; success messages fade after a few seconds.
+  document.querySelectorAll(".flash").forEach(function (flash) {
+    if (flash.classList.contains("password")) { return; }   // one-time secrets stay until dismissed by navigation
+    var close = document.createElement("button");
+    close.type = "button"; close.className = "flash-close"; close.setAttribute("aria-label", "Dismiss"); close.textContent = "×";
+    var dismiss = function () { flash.classList.add("leaving"); setTimeout(function () { flash.remove(); }, 260); };
+    close.addEventListener("click", dismiss);
+    flash.appendChild(close);
+    if (flash.classList.contains("success")) {
+      var t = setTimeout(dismiss, 8000);
+      flash.addEventListener("mouseenter", function () { clearTimeout(t); });
+    }
   });
 
   // Filters: auto-submit when a select changes

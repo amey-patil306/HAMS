@@ -24,6 +24,6 @@
     <label>Or / also specific asset tags (one per line)<textarea name="asset_tags" rows="3">{{ request.form.asset_tags or tag }}</textarea></label>
     <label class="check"><input type="checkbox" name="out_of_service" value="1" checked> Mark all affected units OUT OF SERVICE now</label>
   </fieldset>
-  <div class="btn-row"><button type="submit">Save</button> <a class="btn secondary" href="{{ url_for('service.incidents') }}">Cancel</a></div>
+  <div class="btn-row form-actions"><button type="submit">Save</button> <a class="btn secondary" href="{{ url_for('service.incidents') }}">Cancel</a></div>
 </form></div>
 {% endblock %}
