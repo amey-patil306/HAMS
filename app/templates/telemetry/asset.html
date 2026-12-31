@@ -2,12 +2,12 @@
 {% set title = "Telemetry — " ~ asset.tag %}
 {% block content %}
 <p><a href="{{ url_for('assets.detail', asset_id=asset.id) }}">{{ asset.tag }}</a> {{ asset.name }}</p>
-{% for b in breaches %}<p class="notice">Outside limits: {{ b.rule.name }} since {{ b.started_at|dt }} (last {{ b.last_value.normalize() }}){% if b.ticket %} — <a href="{{ url_for('service.ticket', ticket_id=b.ticket.id) }}">{{ b.ticket.number }}</a>{% endif %}</p>{% endfor %}
+{% for b in breaches %}<p class="notice">Outside limits: {{ b.rule.name }} since {{ b.started_at|dt }} (last {{ b.last_value|num }}){% if b.ticket %} — <a href="{{ url_for('service.ticket', ticket_id=b.ticket.id) }}">{{ b.ticket.number }}</a>{% endif %}</p>{% endfor %}
 <div class="box"><h3>Latest</h3>
-  {% if latest %}<div class="btn-row">{% for l in latest %}<a class="btn {{ '' if l.metric == metric else 'secondary' }}" href="{{ url_for('telemetry.asset', asset_id=asset.id, metric=l.metric) }}">{{ l.metric }}: {{ l.value.normalize() }}{{ ' ' ~ l.unit if l.unit }}</a>{% endfor %}</div>
+  {% if latest %}<div class="btn-row">{% for l in latest %}<a class="btn {{ '' if l.metric == metric else 'secondary' }}" href="{{ url_for('telemetry.asset', asset_id=asset.id, metric=l.metric) }}">{{ l.metric }}: {{ l.value|num }}{{ ' ' ~ l.unit if l.unit }}</a>{% endfor %}</div>
   {% else %}<p class="muted">No telemetry received for this asset.</p>{% endif %}</div>
 {% if rows %}<div class="box"><h3>{{ metric }} — last {{ rows|length }} readings</h3><div class="table-wrap"><table class="compact">
   <tr><th>At</th><th class="right">Value</th><th>Unit</th></tr>
-  {% for r in rows %}<tr><td class="nowrap">{{ r.at|dt }}</td><td class="right">{{ r.value.normalize() }}</td><td>{{ r.unit or '' }}</td></tr>{% endfor %}
+  {% for r in rows %}<tr><td class="nowrap">{{ r.at|dt }}</td><td class="right">{{ r.value|num }}</td><td>{{ r.unit or '' }}</td></tr>{% endfor %}
 </table></div></div>{% endif %}
 {% endblock %}

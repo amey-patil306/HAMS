@@ -7,9 +7,9 @@
     — {{ primary.department.name if primary.department else 'store' }}{% if primary.location %} · {{ primary.location.name }}{% endif %}</p>
   {% if active %}<p class="notice">Already part of swap {{ active.number }}.</p>{% endif %}
   <form method="post">{{ csrf() }}
-    <label>Stand-in unit (same category, fit for use)<select name="standin_id" required><option value="">— Select —</option>
+    <label>Stand-in unit (same kind, fit for use)<select name="standin_id" required><option value="">— Select —</option>
       {% for a in candidates %}<option value="{{ a.id }}">{{ a.tag }} — {{ a.name }} ({{ a.status_label }}{% if a.location %}, {{ a.location.name }}{% endif %})</option>{% endfor %}</select></label>
-    {% if not candidates %}<p class="small muted">No unit of the same category is free and in calibration.</p>{% endif %}
+    {% if not candidates %}<p class="small muted">No unit of the same kind is free and in calibration.</p>{% endif %}
     <label>Why is the primary going away?<select name="reason">{% for k, l in reasons.items() %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></label>
     <label>Due back<input type="date" name="due_back" required min="{{ today.isoformat() }}"></label>
     <label>Send the primary to (optional){{ select('send_to_location_id', locations, '', blank="— where the stand-in was —") }}</label>

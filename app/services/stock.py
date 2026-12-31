@@ -52,8 +52,8 @@ def rate(v) -> Decimal:
 
 
 def fmt_qty(v) -> str:
-    v = Decimal(v or 0).normalize()
-    return f"{v:f}"
+    from ..utils import fmt_num
+    return fmt_num(v or 0)
 
 
 def _part(part_id) -> Part:

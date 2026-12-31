@@ -209,3 +209,21 @@ def test_http_swaps_claims(as_role, db, kit):
     staff = as_role(Role.STAFF)
     assert staff.post(f"/assets/{a.id}/claim", data={"cover": "warranty:", "description": "x" * 10}).status_code == 403
     assert staff.post(f"/swaps/{s.id}/restore").status_code == 403
+
+
+def test_standin_must_be_same_model_when_no_subcategory(db, kit):
+    from app.models import AssetModel, Make
+    make = Make(name="BreathCo")
+    db.session.add(make)
+    db.session.flush()
+    vent = AssetModel(name="V-1", make_id=make.id, category_id=kit["w"]["med"].id)
+    mon = AssetModel(name="M-1", make_id=make.id, category_id=kit["w"]["med"].id)
+    db.session.add_all([vent, mon])
+    db.session.flush()
+    primary, same, other = kit["mk"]("Vent A"), kit["mk"]("Vent B", dept=False), kit["mk"]("Monitor", dept=False)
+    primary.model_id, same.model_id, other.model_id = vent.id, vent.id, mon.id
+    ids = [a.id for a in sw.standin_candidates(primary)]
+    assert same.id in ids and other.id not in ids
+    with pytest.raises(RuleError, match="same kind"):
+        sw.start(primary, other, reason="repair", due_back=today_local() + timedelta(days=3), user_id=None)
+    sw.start(primary, same, reason="repair", due_back=today_local() + timedelta(days=3), user_id=None)

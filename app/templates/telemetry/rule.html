@@ -7,8 +7,8 @@
   <label>Name<input name="name" required maxlength="120" value="{{ v('name') }}" placeholder="Vaccine fridge too warm"></label>
   <label>Metric<input name="metric" required maxlength="30" value="{{ v('metric') }}" placeholder="temperature"></label>
   <div class="grid-2">
-    <label>Lower limit<input name="min_value" inputmode="decimal" value="{{ r.min_value.normalize() if r and r.min_value is not none and not form else form.get('min_value', '') }}"></label>
-    <label>Upper limit<input name="max_value" inputmode="decimal" value="{{ r.max_value.normalize() if r and r.max_value is not none and not form else form.get('max_value', '') }}"></label>
+    <label>Lower limit<input name="min_value" inputmode="decimal" value="{{ r.min_value|num if r and r.min_value is not none and not form else form.get('min_value', '') }}"></label>
+    <label>Upper limit<input name="max_value" inputmode="decimal" value="{{ r.max_value|num if r and r.max_value is not none and not form else form.get('max_value', '') }}"></label>
   </div>
   <label>Breach after this many readings in a row<input type="number" name="persist_count" min="1" max="100" value="{{ v('persist_count', 3) }}"></label>
   <label>Apply to every unit of model<select name="model_id"><option value="">—</option>

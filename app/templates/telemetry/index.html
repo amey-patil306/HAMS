@@ -7,7 +7,7 @@
   {% for b in breaches %}
   <tr><td><a href="{{ url_for('telemetry.asset', asset_id=b.asset.id, metric=b.rule.metric) }}">{{ b.asset.tag }}</a> {{ b.asset.name }}</td>
     <td>{{ b.rule.name }} <span class="small muted">({{ b.rule.metric }} {{ b.rule.limits_label }})</span></td>
-    <td class="nowrap">{{ b.started_at|dt }}</td><td>{{ b.last_value.normalize() }} <span class="small muted">at {{ b.last_at|dt }}</span></td>
+    <td class="nowrap">{{ b.started_at|dt }}</td><td>{{ b.last_value|num }} <span class="small muted">at {{ b.last_at|dt }}</span></td>
     <td>{% if b.ticket %}<a href="{{ url_for('service.ticket', ticket_id=b.ticket.id) }}">{{ b.ticket.number }}</a> <span class="small muted">{{ b.ticket.status_label }}</span>{% else %}—{% endif %}</td></tr>
   {% else %}<tr><td colspan="5" class="muted">Nothing outside its limits.</td></tr>{% endfor %}
 </table></div></div>

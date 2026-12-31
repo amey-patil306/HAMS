@@ -166,7 +166,7 @@ def _register_template_helpers(app: Flask) -> None:
     from .security import P, can
     from .services import settings
 
-    app.jinja_env.filters.update(d=utils.fmt_date, dt=utils.fmt_datetime, money=utils.fmt_money)
+    app.jinja_env.filters.update(d=utils.fmt_date, dt=utils.fmt_datetime, money=utils.fmt_money, num=utils.fmt_num)
     from .services.attachments import KINDS
     app.jinja_env.globals.update(can=can, P=P, AssetStatus=AssetStatus, Role=Role, app_version=__version__,
                                  att_kinds_all=KINDS, att_labels=KINDS, skill_catalogue=settings.skill_catalogue)

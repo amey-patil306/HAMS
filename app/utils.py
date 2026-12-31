@@ -60,3 +60,14 @@ def fmt_money(v) -> str:
             groups.insert(0, head)
         whole = ",".join(groups + [tail])
     return f"{'-' if neg else ''}₹{whole}.{frac}"
+
+
+def fmt_num(v) -> str:
+    """A quantity or reading without trailing zeros or scientific notation: 23890, 2.8, 0.25."""
+    if v is None or v == "":
+        return ""
+    from decimal import Decimal
+    d = Decimal(str(v))
+    if d == d.to_integral_value():
+        return f"{d.quantize(Decimal(1)):f}"
+    return f"{d.normalize():f}"

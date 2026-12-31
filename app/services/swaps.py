@@ -1,6 +1,6 @@
 """Calibration / repair swaps (EAMS FRS FR-3.2).
 
-A stand-in unit of the same category takes the primary's place (department and location) while
+A stand-in unit of the same kind (sub-category or model) takes the primary's place (department and location) while
 the primary is away for calibration or repair. Both assignments are recorded; restoring puts each
 unit back where it was. A primary cannot be restored while it is still unserviceable or its
 calibration is overdue."""
@@ -20,6 +20,18 @@ S = AssetStatus
 STANDIN_OK = (S.IN_STORE.value, S.IN_USE.value, S.IDLE.value)
 NOT_BACK = (S.UNDER_MAINTENANCE.value, S.OUT_OF_SERVICE.value, S.ON_HOLD.value, S.MISSING.value,
             S.PENDING_COMMISSIONING.value)
+
+
+def same_kind(primary: Asset, other: Asset) -> bool:
+    """A stand-in must do the same job: same sub-category if the primary has one, else the same model
+    if it has one, else the same category."""
+    if primary.category_id != other.category_id:
+        return False
+    if primary.sub_category_id:
+        return other.sub_category_id == primary.sub_category_id
+    if primary.model_id:
+        return other.model_id == primary.model_id
+    return True
 
 
 def active_for(asset: Asset) -> Swap | None:
@@ -45,9 +57,8 @@ def start(primary: Asset, standin: Asset, *, reason: str, due_back: date, user_i
         raise RuleError({"due_back": "The due-back date must be after today."})
     if primary.id == standin.id:
         raise RuleError("Choose a different unit as the stand-in.")
-    if primary.category_id != standin.category_id or (primary.sub_category_id and standin.sub_category_id and
-                                                      primary.sub_category_id != standin.sub_category_id):
-        raise RuleError("The stand-in must be the same kind of equipment (same category).")
+    if not same_kind(primary, standin):
+        raise RuleError("The stand-in must be the same kind of equipment (same sub-category, or the same model).")
     if primary.status in (S.DISPOSED.value, S.CONDEMNED.value, S.MISSING.value):
         raise RuleError(f"A {primary.status_label.lower()} asset cannot be swapped.")
     if standin.status not in STANDIN_OK:
@@ -111,4 +122,5 @@ def standin_candidates(primary: Asset) -> list[Asset]:
             for i in row}
     stmt = select(Asset).where(Asset.category_id == primary.category_id, Asset.id != primary.id,
                                Asset.status.in_(STANDIN_OK)).order_by(Asset.status, Asset.tag).limit(200)
-    return [a for a in db.session.execute(stmt).scalars() if a.id not in busy and not blocked_reason(a)]
+    return [a for a in db.session.execute(stmt).scalars()
+            if a.id not in busy and same_kind(primary, a) and not blocked_reason(a)]
