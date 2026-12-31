@@ -1,5 +1,7 @@
 {% extends "base.html" %}
+{% from "_macros.html" import icon %}
 {% set title = "Privacy notice" %}
+{% block page_actions %}{% if can(P.PRIVACY_MANAGE) %}<a class="btn secondary" href="{{ url_for('privacy.requests_list') }}">Data requests register</a>{% endif %}{% endblock %}
 {% block content %}
 <div class="box">
   <h2>What personal data this portal holds, and why</h2>
@@ -17,5 +19,4 @@
   <p>To see, correct or erase your personal data, contact: <b>{{ contact }}</b>. Each request is recorded.
     Records the law requires the hospital to keep (such as the audit log) are retained but access-restricted.</p>
 </div>
-{% if can(P.PRIVACY_MANAGE) %}<p><a class="btn" href="{{ url_for('privacy.requests_list') }}">Data requests register</a></p>{% endif %}
 {% endblock %}

@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% from "_macros.html" import pager %}
+{% from "_macros.html" import pager, icon %}
 {% set title = "AMC / CMC contracts" %}
+{% block page_actions %}<a class="btn secondary" href="{{ url_for('control.report', key='amc') }}">{{ icon('chart') }}Contract report</a>
+  {% if can(P.CONTRACT_MANAGE) %}<a class="btn" href="{{ url_for('service.contract_edit') }}">{{ icon('plus') }}New contract</a>{% endif %}{% endblock %}
 {% block content %}
-<div class="btn-row">{% if can(P.CONTRACT_MANAGE) %}<a class="btn" href="{{ url_for('service.contract_edit') }}">New contract</a>{% endif %}
-  <a class="btn secondary" href="{{ url_for('control.report', key='amc') }}">Contract report</a></div>
 <form class="filters" method="get"><input name="q" value="{{ q }}" placeholder="Contract no. or supplier"><button type="submit">Search</button></form>
 <div class="box"><div class="table-wrap"><table class="compact">
   <tr><th>Contract</th><th>Type</th><th>Supplier</th><th>Period</th><th>Assets</th><th>Visits</th><th>Status</th>{% if can(P.FINANCE_VIEW) %}<th class="right">Value</th>{% endif %}</tr>

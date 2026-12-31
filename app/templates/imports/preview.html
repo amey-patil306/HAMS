@@ -58,7 +58,7 @@
         {% if r.action == 'change' %}{% for k, v in (r.changes or {}).items() %}<div><b>{{ labels.get(k, k) }}</b>: <del>{{ v[0] if v[0] is not none else '(blank)' }}</del> → <ins>{{ v[1] if v[1] is not none else '(blank)' }}</ins></div>{% endfor %}{% endif %}
       </td>
     </tr>
-    {% else %}<tr><td colspan="5" class="muted">No rows.</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="5" class="muted">No rows match this filter.</td></tr>{% endfor %}
   </table></div>
   {{ pager(page) }}
 </div>

@@ -112,7 +112,7 @@
   });
 
   // Notifications: dismissible; success messages fade after a few seconds.
-  document.querySelectorAll(".flash").forEach(function (flash) {
+  document.querySelectorAll(".flash[role=\"alert\"]").forEach(function (flash) {   // page notifications only, not inline warnings
     if (flash.classList.contains("password")) { return; }   // one-time secrets stay until dismissed by navigation
     var close = document.createElement("button");
     close.type = "button"; close.className = "flash-close"; close.setAttribute("aria-label", "Dismiss"); close.textContent = "×";

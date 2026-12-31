@@ -1,8 +1,9 @@
 {% extends "base.html" %}
-{% from "_macros.html" import pager %}
+{% from "_macros.html" import pager, icon %}
 {% set title = "Maintenance plans" %}
+{% block page_actions %}<a class="btn secondary" href="{{ url_for('service.work_orders') }}">Work orders</a>
+  <a class="btn" href="{{ url_for('service.plan_edit') }}">{{ icon('plus') }}New plan</a>{% endblock %}
 {% block content %}
-<div class="btn-row"><a class="btn" href="{{ url_for('service.plan_edit') }}">New plan</a> <a class="btn secondary" href="{{ url_for('service.work_orders') }}">Work orders</a></div>
 <div class="box"><table class="compact">
   <tr><th>Plan</th><th>Type</th><th>Applies to</th><th>Every</th><th>Checklist</th><th>Starts</th><th>Active</th></tr>
   {% for p in page.items %}

@@ -1,11 +1,11 @@
 {% extends "base.html" %}
-{% from "_macros.html" import select %}
+{% from "_macros.html" import select, icon %}
 {% set title = "Spare parts — stock balances" %}
-{% block content %}
-<div class="btn-row"><a class="btn secondary" href="{{ url_for('stock.parts') }}">Parts</a>
+{% block page_actions %}<a class="btn secondary" href="{{ url_for('stock.parts') }}">Parts</a>
   <a class="btn secondary" href="{{ url_for('stock.points') }}">Stock points</a>
   <a class="btn secondary" href="{{ url_for('stock.moves') }}">Stock ledger</a>
-  {% if can(P.STOCK_MANAGE) %}<a class="btn" href="{{ url_for('stock.part_edit') }}">New part</a>{% endif %}</div>
+  {% if can(P.STOCK_MANAGE) %}<a class="btn" href="{{ url_for('stock.part_edit') }}">{{ icon('plus') }}New part</a>{% endif %}{% endblock %}
+{% block content %}
 <div class="tabs">
   <a href="{{ url_for('stock.index', point=request.args.get('point', ''), q=request.args.get('q', '')) }}" class="{{ 'active' if not state }}">All</a>
   <a href="{{ url_for('stock.index', state='out', point=request.args.get('point', ''), q=request.args.get('q', '')) }}" class="{{ 'active' if state == 'out' }}">Out of stock ({{ counts.out }})</a>

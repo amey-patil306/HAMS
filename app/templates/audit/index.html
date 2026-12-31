@@ -1,6 +1,9 @@
 {% extends "base.html" %}
-{% from "_macros.html" import pager %}
+{% from "_macros.html" import pager, icon %}
 {% set title = "Audit log" %}
+{% block page_subtitle %}<p>Entries cannot be edited or deleted by anyone.</p>{% endblock %}
+{% block page_actions %}<a class="btn secondary" href="{{ url_for('audit_log.export', fmt='xlsx', **args) }}">{{ icon('download') }}Excel</a>
+  <a class="btn secondary" href="{{ url_for('audit_log.export', fmt='csv', **args) }}">CSV</a>{% endblock %}
 {% block content %}
 <form class="box tight" method="get">
   <div class="row">
@@ -15,11 +18,6 @@
     <button type="submit">Filter</button>
   </div>
 </form>
-<div class="btn-row noprint">
-  <a class="btn secondary small" href="{{ url_for('audit_log.export', fmt='xlsx', **args) }}">Export to Excel</a>
-  <a class="btn secondary small" href="{{ url_for('audit_log.export', fmt='csv', **args) }}">Export CSV</a>
-  <span class="muted small">Entries cannot be edited or deleted by anyone.</span>
-</div>
 <div class="box">
   <div class="table-wrap"><table class="compact">
     <tr><th>#</th><th>Time (IST)</th><th>User</th><th>Device</th><th>Action</th><th>Record</th><th>Details</th></tr>

@@ -1,8 +1,8 @@
 {% extends "base.html" %}
-{% from "_macros.html" import pager, tabs %}
+{% from "_macros.html" import pager, tabs, icon %}
 {% set title = "Incidents and recalls" %}
+{% block page_actions %}{% if can(P.INCIDENT_MANAGE) %}<a class="btn" href="{{ url_for('service.incident_new') }}">{{ icon('plus') }}Record incident / recall</a>{% endif %}{% endblock %}
 {% block content %}
-<div class="btn-row">{% if can(P.INCIDENT_MANAGE) %}<a class="btn" href="{{ url_for('service.incident_new') }}">Record incident / recall</a>{% endif %}</div>
 {{ tabs([('open', 'Open'), ('closed', 'Closed'), ('all', 'All')], show, 'service.incidents') }}
 <div class="box"><div class="table-wrap"><table class="compact">
   <tr><th>Number</th><th>Type</th><th>Title</th><th>Reference</th><th>Severity</th><th>Date</th><th>Units</th><th>Status</th></tr>
@@ -10,6 +10,6 @@
   <tr><td><a href="{{ url_for('service.incident', incident_id=i.id) }}">{{ i.number }}</a></td><td>{{ i.kind_label }}</td><td>{{ i.title }}</td><td>{{ i.reference or '' }}</td>
     <td><span class="pill sev-{{ i.severity }}">{{ i.severity|capitalize }}</span></td><td>{{ i.occurred_on|d }}</td>
     <td>{{ i.units|length }}{% if pend and i.status == 'open' %} <span class="pill reject">{{ pend }} pending</span>{% endif %}</td><td>{{ i.status|capitalize }}</td></tr>
-  {% else %}<tr><td colspan="8" class="muted">None.</td></tr>{% endfor %}
+  {% else %}<tr><td colspan="8" class="muted">No incidents or recalls in this view.</td></tr>{% endfor %}
 </table></div>{{ pager(page) }}</div>
 {% endblock %}

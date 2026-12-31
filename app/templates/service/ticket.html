@@ -84,9 +84,11 @@
       <label>Vendor (if sent out)<input name="vendor" value="{{ t.vendor or '' }}" maxlength="200"></label>
       <div class="btn-row"><button type="submit">Assign</button></div></form></div></details>
   {% if t.assigned_to_id or t.vendor %}
-  <details {{ 'open' if t.status in ('assigned', 'waiting') }}><summary>Work</summary><div class="btn-row">
-    {% if t.status != 'in_progress' %}<form method="post">{{ csrf() }}<input type="hidden" name="action" value="start"><button type="submit" class="secondary">{{ 'Resume work' if t.status == 'waiting' else 'Start work' }}</button></form>{% endif %}
-    {% if t.status in ('in_progress', 'assigned') %}<form method="post">{{ csrf() }}<input type="hidden" name="action" value="wait"><input name="note" placeholder="Waiting for…" required><button type="submit" class="secondary">Pending parts / vendor</button></form>{% endif %}
+  <details {{ 'open' if t.status in ('assigned', 'waiting') }}><summary>Work</summary><div>
+    {% if t.status != 'in_progress' %}<form method="post">{{ csrf() }}<input type="hidden" name="action" value="start"><div class="btn-row"><button type="submit">{{ 'Resume work' if t.status == 'waiting' else 'Start work' }}</button></div></form>{% endif %}
+    {% if t.status in ('in_progress', 'assigned') %}<form method="post">{{ csrf() }}<input type="hidden" name="action" value="wait">
+      <label>Waiting for<input name="note" placeholder="e.g. O2 sensor from the vendor" required></label>
+      <div class="btn-row"><button type="submit" class="secondary">Pending parts / vendor</button></div></form>{% endif %}
   </div></details>
   <details {{ 'open' if t.status == 'in_progress' }}><summary>Complete (technician sign-off)</summary><div>
     <form method="post">{{ csrf() }}<input type="hidden" name="action" value="resolve">
