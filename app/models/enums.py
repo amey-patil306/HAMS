@@ -12,6 +12,8 @@ class Role(StrEnum):
     STAFF = "floor_staff"
     FINANCE = "finance"
     AUDITOR = "auditor"
+    PLANNER = "maintenance_planner"   # EAMS FRS: maintenance planner / supervisor
+    QA = "qa_engineer"                # EAMS FRS: calibration / QA engineer
 
     @property
     def label(self) -> str:
@@ -27,6 +29,8 @@ ROLE_LABELS = {
     Role.STAFF: "Floor Staff",
     Role.FINANCE: "Finance",
     Role.AUDITOR: "Quality / Auditor",
+    Role.PLANNER: "Maintenance Planner / Supervisor",
+    Role.QA: "Calibration / QA Engineer",
 }
 
 
@@ -137,21 +141,27 @@ class ImportAction(StrEnum):
 
 
 class TicketStatus(StrEnum):
+    """EAMS FRS FR-7.1 work-order lifecycle. Stored values predate the FRS; labels follow it:
+    Requested -> Approved -> Assigned -> In progress -> Pending parts / vendor -> Completed
+    -> QA verified -> Closed."""
     OPEN = "open"
+    APPROVED = "approved"
     ASSIGNED = "assigned"
     IN_PROGRESS = "in_progress"
     WAITING = "waiting"
     RESOLVED = "resolved"
+    QA_VERIFIED = "qa_verified"
     CLOSED = "closed"
 
     @property
     def label(self) -> str:
-        return {"open": "Open", "assigned": "Assigned", "in_progress": "In progress",
-                "waiting": "Waiting for spare / vendor", "resolved": "Resolved", "closed": "Closed"}[self.value]
+        return {"open": "Requested", "approved": "Approved", "assigned": "Assigned", "in_progress": "In progress",
+                "waiting": "Pending parts / vendor", "resolved": "Completed", "qa_verified": "QA verified",
+                "closed": "Closed"}[self.value]
 
     @property
     def active(self) -> bool:
-        return self not in (TicketStatus.RESOLVED, TicketStatus.CLOSED)
+        return self not in (TicketStatus.RESOLVED, TicketStatus.QA_VERIFIED, TicketStatus.CLOSED)
 
 
 class Priority(StrEnum):

@@ -70,6 +70,11 @@ def _parse_form(spec: svc.MasterSpec) -> tuple[dict, dict]:
         if f.kind == "json_list":
             values[f.name] = [x for x in request.form.getlist(f.name) if x in asset_svc.FIELD_LABELS]
             continue
+        if f.kind == "skills":
+            from ..services.settings import skill_catalogue
+            allowed = set(skill_catalogue())
+            values[f.name] = [x for x in request.form.getlist(f.name) if x in allowed]
+            continue
         if f.required and not raw:
             errors[f.name] = "required"
             continue
@@ -133,7 +138,8 @@ def edit(kind, obj_id=None):
                 return redirect(url_for("masters.index", kind=kind))
             except IntegrityError:
                 db.session.rollback()
-                errors["name"] = "an entry with this name already exists (search inactive entries too)"
+                errors["code" if kind == "failure_code" else "name"] = \
+                    "an entry with this name already exists (search inactive entries too)"
     return render_template("masters/form.html", spec=spec, obj=obj, values=values, errors=errors,
                            fk_options=_fk_options(spec, obj), field_labels=asset_svc.FIELD_LABELS)
 

@@ -1,5 +1,5 @@
 from .control import AlertAck, Attachment, Disposal, FinancialYearClose, Transfer, Verification, VerificationScan
-from .service import (UNIT_ACTIONS, Contract, ContractVisit, Incident, IncidentAsset, MaintenancePlan, Ticket,
+from .service import (FAILURE_CODE_KINDS, UNIT_ACTIONS, FailureCode, Signoff, Contract, ContractVisit, Incident, IncidentAsset, MaintenancePlan, Ticket,
                       WorkOrder, contract_assets)
 from .asset import Asset, AssetEvent, TagSequence
 from .enums import (AssetClass, AssetStatus, Criticality, EventType, ImportAction, ImportStatus,
@@ -16,7 +16,7 @@ __all__ = [
     "ImportAction", "ImportStatus", "PrivacyRequestStatus", "PrivacyRequestType", "Role",
     "AssetModel", "Category", "Department", "ImportAlias", "Location", "Make", "Supplier",
     "AlertAck", "Attachment", "Disposal", "FinancialYearClose", "Transfer", "Verification",
-    "VerificationScan", "UNIT_ACTIONS", "Contract", "ContractVisit", "Incident", "IncidentAsset", "MaintenancePlan",
+    "VerificationScan", "UNIT_ACTIONS", "FAILURE_CODE_KINDS", "FailureCode", "Signoff", "Contract", "ContractVisit", "Incident", "IncidentAsset", "MaintenancePlan",
     "Ticket", "WorkOrder", "contract_assets", "TicketStatus", "Priority", "PlanType", "IncidentKind",
     "TransferStatus", "DisposalStatus", "GrnStatus", "Grn", "GrnLine", "Commissioning", "Part", "Reservation", "StockLevel", "StockLot", "StockMove", "StockPoint", "AuditEntry", "ImportBatch", "ImportRow", "PrivacyRequest", "Setting", "User", "user_departments",
 ]

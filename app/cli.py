@@ -34,7 +34,7 @@ KEY_TABLES = ["asset", "asset_event", "app_user", "department", "location", "cat
 
 def register_cli(app: Flask) -> None:
     from .demo import demo_data
-    for cmd in (create_admin, seed, backup, backup_keygen, restore, restore_test, pm_generate, demo_data):
+    for cmd in (create_admin, seed, backup, backup_keygen, restore, restore_test, pm_generate, sla_sweep, demo_data):
         app.cli.add_command(cmd)
 
 
@@ -107,6 +107,15 @@ def pm_generate():
         n = pm.generate()
         db.session.commit()
     click.echo(f"{n} work order(s) created.")
+
+
+@click.command("sla-sweep")
+def sla_sweep():
+    """EAMS FR-4.4: auto-assign / reassign and escalate work orders past their SLA. Schedule every 5-15 minutes."""
+    from .services import sla
+    counts = sla.sweep()
+    db.session.commit()
+    click.echo(f"{counts['assigned']} auto-assigned, {counts['reassigned']} reassigned, {counts['escalated']} escalation(s).")
 
 
 # ----------------------------------------------------------------------------- backups

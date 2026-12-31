@@ -60,6 +60,9 @@ class P(StrEnum):
     STOCK_VIEW = "stock.view"              # balances, parts, ledger
     STOCK_MANAGE = "stock.manage"          # parts, stock points, receipts, transfers, counts, reorder levels
     STOCK_ISSUE = "stock.issue"            # reserve, issue and return spares against tickets / work orders
+    # EAMS FRS slice 3
+    TICKET_APPROVE = "ticket.approve"      # approve requests, supervisor sign-off and closure
+    QA_VERIFY = "qa.verify"                # QA verification of completed work
 
 
 _ALL = set(P)
@@ -79,17 +82,24 @@ ROLE_PERMISSIONS: dict[Role, set[P]] = {
     Role.BIOMED: set(_ENGINEER),
     Role.IT: set(_ENGINEER),
     Role.INCHARGE: {P.ASSET_VIEW, P.ASSET_LOCATION, P.ASSET_EXPORT, P.PERSONAL_VIEW, P.REPORTS_VIEW,
-                    P.TICKET_CREATE, P.SERVICE_VIEW, P.TRANSFER_REQUEST, P.TRANSFER_DECIDE, P.VERIFY_RUN,
+                    P.TICKET_CREATE, P.TICKET_APPROVE, P.SERVICE_VIEW, P.TRANSFER_REQUEST, P.TRANSFER_DECIDE, P.VERIFY_RUN,
                     P.VERIFY_SIGNOFF, P.ALERTS_VIEW},
     Role.STAFF: {P.ASSET_VIEW, P.ASSET_LOCATION, P.TICKET_CREATE, P.VERIFY_RUN},
     Role.FINANCE: {P.ASSET_VIEW, P.ASSET_EDIT_FINANCE, P.ASSET_EXPORT, P.FINANCE_VIEW, P.REPORTS_VIEW,
                    P.CONTRACT_VIEW, P.DISPOSAL_APPROVE, P.DEPRECIATION_MANAGE, P.ALERTS_VIEW, P.GRN_VIEW, P.STOCK_VIEW},
+    Role.PLANNER: {P.ASSET_VIEW, P.ASSET_STATUS, P.ASSET_LOCATION, P.ASSET_EXPORT, P.PERSONAL_VIEW, P.LABELS_PRINT,
+                   P.REPORTS_VIEW, P.TICKET_CREATE, P.TICKET_MANAGE, P.TICKET_APPROVE, P.SERVICE_VIEW, P.PM_MANAGE,
+                   P.CONTRACT_VIEW, P.INCIDENT_MANAGE, P.ATTACH_UPLOAD, P.ALERTS_VIEW, P.STOCK_VIEW, P.STOCK_ISSUE,
+                   P.VERIFY_RUN},
+    Role.QA: {P.ASSET_VIEW, P.ASSET_STATUS, P.ASSET_EXPORT, P.REPORTS_VIEW, P.TICKET_CREATE, P.SERVICE_VIEW,
+              P.QA_VERIFY, P.PM_MANAGE, P.CONTRACT_VIEW, P.INCIDENT_MANAGE, P.ATTACH_UPLOAD, P.ALERTS_VIEW,
+              P.STOCK_VIEW},
     Role.AUDITOR: {P.ASSET_VIEW, P.ASSET_EXPORT, P.FINANCE_VIEW, P.PERSONAL_VIEW, P.AUDIT_VIEW,
                    P.REPORTS_VIEW, P.SERVICE_VIEW, P.CONTRACT_VIEW, P.ALERTS_VIEW, P.GRN_VIEW, P.STOCK_VIEW},
 }
 
 # Which assets a role may see at all.
-SCOPE_ALL = {Role.ADMIN, Role.STORE, Role.FINANCE, Role.AUDITOR}
+SCOPE_ALL = {Role.ADMIN, Role.STORE, Role.FINANCE, Role.AUDITOR, Role.PLANNER, Role.QA}
 SCOPE_CLASS = {Role.BIOMED: AssetClass.MEDICAL, Role.IT: AssetClass.IT}
 SCOPE_DEPARTMENT = {Role.INCHARGE, Role.STAFF}
 
@@ -104,6 +114,11 @@ TECH_FIELDS = {"make_id", "model_id", "serial_no", "installation_date", "warrant
 
 def role() -> Role | None:
     return current_user.role_enum if current_user.is_authenticated else None
+
+
+def has_permission(user, perm: P | str) -> bool:
+    """Permission check for a given user (services use this; templates and routes use can())."""
+    return user is not None and P(perm) in ROLE_PERMISSIONS.get(user.role_enum, set())
 
 
 def can(perm: P | str) -> bool:

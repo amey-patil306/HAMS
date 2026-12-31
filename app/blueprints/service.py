@@ -24,6 +24,16 @@ from ..services.control import contract_visit_status
 from ._helpers import paginate
 
 from .stock import spares_context  # noqa: E402
+from ..models import FAILURE_CODE_KINDS, FailureCode  # noqa: E402
+from ..services import sla as sla_svc  # noqa: E402
+
+
+def codes_for(kind: str, asset) -> list:
+    """Active failure codes of a kind, for this asset's class (or any class)."""
+    cls = asset.category.asset_class if asset is not None and asset.category else None
+    stmt = select(FailureCode).where(FailureCode.kind == kind, FailureCode.active.is_(True))
+    return [c for c in db.session.execute(stmt.order_by(FailureCode.code)).scalars()
+            if not c.asset_class or c.asset_class == cls]
 
 bp = Blueprint("service", __name__)
 
@@ -60,20 +70,30 @@ def tickets():
     stmt = select(Ticket).join(Asset, Asset.id == Ticket.asset_id).where(Ticket.asset_id.in_(_visible()))
     if not can(P.SERVICE_VIEW):  # floor staff: only their own reports
         stmt = stmt.where(Ticket.reported_by_id == current_user.id)
+    sla_svc.maybe_sweep()
     show = request.args.get("show", "active")
     if show == "active":
         stmt = stmt.where(Ticket.status.in_(ticket_svc.ACTIVE))
+    elif show == "approve":
+        stmt = stmt.where(Ticket.approved_at.is_(None), Ticket.status.notin_([TicketStatus.CLOSED.value]))
+    elif show == "qa":
+        stmt = stmt.where(Ticket.status == TicketStatus.RESOLVED.value)
+    elif show == "close":
+        stmt = stmt.where(Ticket.status.in_([TicketStatus.RESOLVED.value, TicketStatus.QA_VERIFIED.value]))
+    elif show == "breached":
+        stmt = stmt.where(Ticket.status.in_(ticket_svc.ACTIVE), Ticket.escalation_level > 0)
     elif show == "mine":
         stmt = stmt.where(Ticket.assigned_to_id == current_user.id, Ticket.status.in_(ticket_svc.ACTIVE))
     elif show == "confirm":
-        stmt = stmt.where(Ticket.status == TicketStatus.RESOLVED.value, Ticket.reported_by_id == current_user.id)
+        stmt = stmt.where(Ticket.status.in_([TicketStatus.RESOLVED.value, TicketStatus.QA_VERIFIED.value]),
+                          Ticket.reported_by_id == current_user.id, Ticket.reporter_confirmed.is_(False))
     if q := request.args.get("q", "").strip():
         stmt = stmt.where(or_search([Ticket.number, Asset.tag, Asset.name, Ticket.problem], q))
     if (pr := request.args.get("priority")) in {p.value for p in Priority}:
         stmt = stmt.where(Ticket.priority == pr)
     page = paginate(stmt.order_by(Ticket.opened_at.desc()))
     return render_template("service/tickets.html", page=page, show=show, q=q, fmt=ticket_svc.fmt_minutes,
-                           priorities=list(Priority))
+                           priorities=list(Priority), sla=sla_svc)
 
 
 @bp.route("/assets/<int:asset_id>/report-fault", methods=["GET", "POST"])
@@ -85,7 +105,8 @@ def report_fault(asset_id):
     if request.method == "POST":
         try:
             t = ticket_svc.create(a, problem=request.form.get("problem", ""), priority=request.form.get("priority", "medium"),
-                                  user_id=current_user.id, source="scan" if request.form.get("scanned") else "manual")
+                                  user_id=current_user.id, source="scan" if request.form.get("scanned") else "manual",
+                                  symptom_id=request.form.get("symptom_id"))
             photo = request.files.get("photo")
             if photo and photo.filename:
                 att_svc.save(photo, entity_type="ticket", entity_id=t.id, kind="photo", user_id=current_user.id)
@@ -96,7 +117,7 @@ def report_fault(asset_id):
             db.session.rollback()
             flash(str(e), "error")
     return render_template("service/report_fault.html", asset=a, priorities=list(Priority),
-                           scanned=request.args.get("scanned"))
+                           scanned=request.args.get("scanned"), symptoms=codes_for("symptom", a))
 
 
 @bp.route("/tickets/<int:ticket_id>", methods=["GET", "POST"])
@@ -109,32 +130,59 @@ def ticket(ticket_id):
         refuse("ticket outside scope", ticket_id=ticket_id)
     if request.method == "POST":
         action = request.form.get("action")
+        f = request.form
+        gates = {"assign": P.TICKET_MANAGE, "start": P.TICKET_MANAGE, "wait": P.TICKET_MANAGE,
+                 "resolve": P.TICKET_MANAGE, "approve": P.TICKET_APPROVE, "reject": P.TICKET_APPROVE,
+                 "close": P.TICKET_APPROVE, "qa_pass": P.QA_VERIFY, "qa_fail": P.QA_VERIFY}
+        if action in gates and not can(gates[action]):
+            refuse("ticket action " + action, ticket_id=ticket_id)
+        if action == "rca" and not (can(P.TICKET_MANAGE) or can(P.QA_VERIFY)):
+            refuse("ticket rca", ticket_id=ticket_id)
         try:
-            if action in ("assign", "start", "wait", "resolve"):
-                if not can(P.TICKET_MANAGE):
-                    refuse("ticket action", ticket_id=ticket_id)
-            if action == "assign":
-                eng = request.form.get("engineer_id")
-                ticket_svc.assign(t, engineer_id=int(eng) if eng else None, vendor=request.form.get("vendor"))
+            if action == "approve":
+                ticket_svc.approve(t, user=current_user, note=f.get("note"))
+            elif action == "reject":
+                ticket_svc.reject(t, user=current_user, note=f.get("note", ""))
+            elif action == "assign":
+                eng = f.get("engineer_id")
+                ticket_svc.assign(t, engineer_id=int(eng) if eng else None, vendor=f.get("vendor"))
             elif action == "start":
                 ticket_svc.start(t)
             elif action == "wait":
-                ticket_svc.wait(t, request.form.get("note", "").strip() or "spare / vendor")
+                ticket_svc.wait(t, f.get("note", "").strip() or "spare / vendor")
             elif action == "resolve":
-                ticket_svc.resolve(t, work_done=request.form.get("work_done", ""), parts=request.form.get("parts"),
-                                   cost=request.form.get("cost"))
+                ticket_svc.resolve(t, work_done=f.get("work_done", ""), parts=f.get("parts"), cost=f.get("cost"),
+                                   user_id=current_user.id, failure_mode_id=f.get("failure_mode_id"),
+                                   cause_id=f.get("cause_id"), remedy_id=f.get("remedy_id"))
+            elif action in ("qa_pass", "qa_fail"):
+                ticket_svc.qa_verify(t, user=current_user, passed=action == "qa_pass", note=f.get("note", ""))
             elif action in ("confirm", "reopen"):
-                ticket_svc.confirm(t, user=current_user, satisfied=action == "confirm", note=request.form.get("note", ""))
+                ticket_svc.confirm(t, user=current_user, satisfied=action == "confirm", note=f.get("note", ""))
+            elif action == "close":
+                ticket_svc.close(t, user=current_user, note=f.get("note"))
+            elif action == "rca":
+                ticket_svc.save_rca(t, failure_mode_id=f.get("failure_mode_id"), cause_id=f.get("cause_id"),
+                                    remedy_id=f.get("remedy_id"), five_whys=[f.get(f"why{i}", "") for i in range(1, 6)],
+                                    fishbone={k: f.get(f"fb_{k}", "") for k in ticket_svc.FISHBONE},
+                                    capa_reference=f.get("capa_reference"), incident_id=f.get("incident_id"))
             else:
                 abort(400)
             db.session.commit()
-            flash("Ticket updated.", "success")
+            flash("Work order updated.", "success")
         except RuleError as e:
             db.session.rollback()
             flash(str(e), "error")
         return redirect(url_for("service.ticket", ticket_id=t.id))
-    return render_template("service/ticket.html", t=t, engineers=ticket_svc.engineers_for(t.asset),
-                           fmt=ticket_svc.fmt_minutes, attachments=att_svc.for_entity("ticket", t.id), **spares_context(ticket=t))
+    engineers = ticket_svc.engineers_for(t.asset)
+    return render_template("service/ticket.html", t=t, engineers=engineers,
+                           skill_gaps={e.id: ticket_svc.missing_skills(e, t.asset) for e in engineers},
+                           fmt=ticket_svc.fmt_minutes, attachments=att_svc.for_entity("ticket", t.id),
+                           signoffs=ticket_svc.signoffs(t), qa_required=ticket_svc.qa_required(t),
+                           closable=ticket_svc.closable(t), custodian=ticket_svc._is_custodian(t, current_user),
+                           response=sla_svc.response_clock(t), resolution=sla_svc.resolution_clock(t),
+                           codes={k: codes_for(k, t.asset) for k in FAILURE_CODE_KINDS}, fishbone=ticket_svc.FISHBONE,
+                           incidents=db.session.execute(select(Incident).order_by(Incident.id.desc()).limit(100)).scalars().all(),
+                           **spares_context(ticket=t))
 
 
 # ============================================================================ PM / calibration (FR-13)

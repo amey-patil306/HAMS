@@ -6,8 +6,8 @@ from dataclasses import dataclass, field
 from sqlalchemy import delete, func, insert, select, update
 
 from ..extensions import db
-from ..models import (Asset, AssetClass, AssetEvent, AssetModel, Category, Criticality, Department, ImportAlias,
-                      Location, Make, Supplier, user_departments)
+from ..models import (FAILURE_CODE_KINDS, Asset, AssetClass, AssetEvent, AssetModel, Category, Criticality, Department,
+                      FailureCode, ImportAlias, Location, Make, Supplier, Ticket, user_departments)
 from . import audit
 
 
@@ -15,7 +15,7 @@ from . import audit
 class FieldSpec:
     name: str
     label: str
-    kind: str = "text"   # text, bool, int, select, fk, json_list, email
+    kind: str = "text"   # text, bool, int, select, fk, json_list, skills, email
     required: bool = False
     options: list | None = None   # for select: [(value, label)]
     fk: str | None = None         # master kind for fk
@@ -66,7 +66,9 @@ SPECS: dict[str, MasterSpec] = {s.kind: s for s in [
                 FieldSpec("useful_life_years", "Useful life (years)", "int"),
                 FieldSpec("default_criticality", "Default criticality", "select", options=CRITICALITY_OPTIONS),
                 FieldSpec("required_fields", "Required asset fields", "json_list",
-                          help="Asset fields that must be filled for this category")],
+                          help="Asset fields that must be filled for this category"),
+                FieldSpec("required_skills", "Skills an engineer needs to work on it", "skills",
+                          help="Work orders on this category are assigned only to engineers holding every skill ticked")],
                [("full_name", "Category"), ("code", "Code"), ("asset_class", "Team"), ("useful_life_years", "Life (yrs)")],
                search=["name", "code"],
                references=[(Asset, "category_id"), (Asset, "sub_category_id"), (Category, "parent_id"),
@@ -87,6 +89,16 @@ SPECS: dict[str, MasterSpec] = {s.kind: s for s in [
                 FieldSpec("gstin", "GSTIN"), FieldSpec("address", "Address")],
                [("name", "Supplier"), ("contact_person", "Contact"), ("phone", "Phone")],
                search=["name", "contact_person"], references=[(Asset, "supplier_id")]),
+    MasterSpec("failure_code", FailureCode, "Failure codes", "failure code",
+               [FieldSpec("kind", "Type", "select", required=True, options=list(FAILURE_CODE_KINDS.items())),
+                FieldSpec("code", "Code", required=True, help="Short code, e.g. PWR-01"),
+                FieldSpec("name", "Description", required=True),
+                FieldSpec("asset_class", "Only for", "select", options=ASSET_CLASS_OPTIONS,
+                          help="Leave blank to use for any equipment")],
+               [("code", "Code"), ("name", "Description"), ("kind", "Type"), ("asset_class", "Only for")],
+               search=["code", "name"],
+               references=[(Ticket, "symptom_id"), (Ticket, "failure_mode_id"), (Ticket, "cause_id"),
+                           (Ticket, "remedy_id")]),
 ]}
 
 

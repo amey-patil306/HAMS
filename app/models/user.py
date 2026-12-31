@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from flask_login import UserMixin
-from sqlalchemy import Boolean, Column, ForeignKey, Index, Integer, String, Table, func
+from sqlalchemy import JSON, Boolean, Column, ForeignKey, Index, Integer, String, Table, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -42,6 +42,8 @@ class User(UserMixin, TimestampMixin, db.Model):
     password_changed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     # Bumped on disable / password reset so every open session for this user ends.
     session_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    # EAMS FRS 9.1: skills / certifications; work needing a skill is assigned only to holders.
+    skills: Mapped[list | None] = mapped_column(JSON, default=list)
 
     departments = relationship("Department", secondary=user_departments, lazy="selectin",
                                order_by="Department.name")

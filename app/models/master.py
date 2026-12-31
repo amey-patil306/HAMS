@@ -69,6 +69,8 @@ class Category(MasterMixin, db.Model):
     residual_percent: Mapped[int] = mapped_column(Integer, nullable=False, default=5)
     # Asset fields that must be filled for this category, e.g. ["serial_no", "make_id"]
     required_fields: Mapped[list | None] = mapped_column(JSON, default=list)
+    # Skills an engineer must hold to be assigned work on this category (EAMS FRS 9.1)
+    required_skills: Mapped[list | None] = mapped_column(JSON, default=list)
 
     parent = relationship("Category", remote_side="Category.id", lazy="joined")
     __table_args__ = (Index("uq_category_parent_name_ci", text("coalesce(parent_id, 0)"), text("lower(name)"), unique=True),)
