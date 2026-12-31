@@ -24,7 +24,7 @@ from ..services.control import contract_visit_status
 from ._helpers import paginate
 
 from .stock import spares_context  # noqa: E402
-from ..models import FAILURE_CODE_KINDS, FailureCode, OotInvestigation  # noqa: E402
+from ..models import FAILURE_CODE_KINDS, METER_KINDS, PLAN_TRIGGERS, FailureCode, OotInvestigation  # noqa: E402
 from ..services import sla as sla_svc  # noqa: E402
 
 
@@ -228,6 +228,9 @@ def work_order(wo_id):
         results = {item: f.get(f"r{i}", "") for i, item in enumerate(wo.plan.checklist or [])}
         readings = {m["name"]: (f.get(f"m{i}_found"), f.get(f"m{i}_left"))
                     for i, m in enumerate(wo.plan.measurements or [])}
+        photo_files = {item: request.files.get(f"p{i}") for i, item in enumerate(wo.plan.checklist or [])
+                       if pm_svc.needs_photo(item)}
+        photo_files = {k: v for k, v in photo_files.items() if v and v.filename}
         try:
             ref_kind = f.get("ref_kind", "external")
             pm_svc.complete(wo, results=results, certificate_no=f.get("certificate_no"),
@@ -239,12 +242,17 @@ def work_order(wo_id):
                             reference_standard=f.get("reference_standard") if ref_kind == "external" else None,
                             reference_cert_no=f.get("reference_cert_no"),
                             reference_cert_expiry=_date(f.get("reference_cert_expiry")),
-                            certificate_expires_on=_date(f.get("certificate_expires_on")))
+                            certificate_expires_on=_date(f.get("certificate_expires_on")),
+                            meter_value=f.get("meter_value"), photos=set(photo_files))
+            for item, file in photo_files.items():
+                att = att_svc.save(file, entity_type="work_order", entity_id=wo.id, kind="photo", user_id=current_user.id)
+                if not att.mime.startswith("image/"):
+                    raise RuleError(f"The proof for '{pm_svc.step_label(item)}' must be a photo (JPG or PNG).")
             cert = request.files.get("certificate")
             if cert and cert.filename:
                 att_svc.save(cert, entity_type="work_order", entity_id=wo.id, kind="certificate", user_id=current_user.id)
             db.session.commit()
-            flash(f"{wo.number} recorded as {wo.outcome.upper()}. Next due {wo.next_due:%d-%m-%Y}."
+            flash(f"{wo.number} recorded as {wo.outcome.upper()}. Next due {pm_svc.next_due_label(wo)}."
                   + (" The asset is now OUT OF SERVICE and a ticket was opened." if wo.outcome == "fail" and
                      wo.plan_type != "pm" else "")
                   + (" Out of tolerance as found: an OOT investigation was opened for QA review."
@@ -258,7 +266,11 @@ def work_order(wo_id):
     standards = cal_svc.reference_candidates(exclude_id=wo.asset_id) if wo.status == "open" and \
         wo.plan_type != "pm" else []
     oot = db.session.execute(select(OotInvestigation).where(OotInvestigation.work_order_id == wo.id)).scalars().first()
+    from ..services import meters as meter_svc
     return render_template("service/work_order.html", wo=wo, today=today(), standards=standards, oot=oot,
+                           needs_photo=pm_svc.needs_photo, step_label=pm_svc.step_label,
+                           next_due_label=pm_svc.next_due_label, meter_kinds=METER_KINDS,
+                           meter_now=meter_svc.latest(wo.asset, wo.plan.meter) if wo.plan.uses_meter else None,
                            attachments=att_svc.for_entity("work_order", wo.id), **spares_context(work_order=wo))
 
 
@@ -292,9 +304,21 @@ def plan_edit(plan_id=None):
                 model_id = int(f.get("model_id") or 0) or None
                 if not model_id:
                     raise RuleError("Choose the model.")
+            trigger = f.get("trigger", "calendar")
+            if trigger not in PLAN_TRIGGERS:
+                raise RuleError("Choose what triggers the work.")
             freq = int(f.get("frequency_value") or 0)
-            if freq < 1 or f.get("frequency_unit") not in ("days", "months"):
+            if trigger != "meter" and (freq < 1 or f.get("frequency_unit") not in ("days", "months")):
                 raise RuleError("Enter how often (a whole number of days or months).")
+            meter = interval = None
+            if trigger != "calendar":
+                meter = f.get("meter")
+                if meter not in METER_KINDS:
+                    raise RuleError("Choose the meter (operating hours, cycles or km).")
+                from ..services.meters import parse_value
+                interval = parse_value(f.get("meter_interval"))
+                if interval <= 0:
+                    raise RuleError("Enter the meter interval, e.g. every 500 hours.")
             if f.get("plan_type") not in {p.value for p in PlanType}:
                 raise RuleError("Choose the plan type.")
             checklist = [line.strip() for line in f.get("checklist", "").splitlines() if line.strip()]
@@ -307,7 +331,8 @@ def plan_edit(plan_id=None):
                 raise RuleError("Give the plan a name.")
             p = plan or MaintenancePlan()
             p.name, p.plan_type, p.asset_id, p.model_id = name, f["plan_type"], asset_id, model_id
-            p.frequency_value, p.frequency_unit, p.checklist = freq, f["frequency_unit"], checklist
+            p.frequency_value, p.frequency_unit, p.checklist = freq or None, f.get("frequency_unit", "months"), checklist
+            p.trigger, p.meter, p.meter_interval = trigger, meter, interval
             p.measurements = measurements or None
             p.team, p.agency = f.get("team", "biomedical"), f.get("agency", "").strip() or None
             p.start_date = _date(f.get("start_date"), today())
@@ -324,8 +349,33 @@ def plan_edit(plan_id=None):
             flash(str(e) if isinstance(e, RuleError) else "Check the numbers entered.", "error")
     from ..services.calibration import format_measurements
     return render_template("service/plan_form.html", plan=plan, types=list(PlanType), models=master_svc.options("model"),
+                           triggers=PLAN_TRIGGERS, meter_kinds=METER_KINDS,
                            today=today(), measurements_text=request.form.get("measurements") if request.method == "POST"
                            else format_measurements(plan.measurements if plan else None))
+
+
+@bp.route("/assets/<int:asset_id>/meters", methods=["GET", "POST"])
+@login_required
+def meters(asset_id):
+    """EAMS FR-4.1: log and review operating hours / cycles / km."""
+    from ..services import meters as meter_svc
+    a = _asset_or_403(asset_id)
+    if request.method == "POST":
+        if not can(P.METER_LOG):
+            refuse("meter log", asset_id=asset_id)
+        f = request.form
+        try:
+            r = meter_svc.record(a, f.get("meter", ""), f.get("value"), user_id=current_user.id,
+                                 reset=f.get("reset") == "1", note=f.get("note"))
+            pm_svc.generate()
+            db.session.commit()
+            flash(f"{r.meter_label}: {r.value.normalize():f} recorded.", "success")
+        except RuleError as e:
+            db.session.rollback()
+            flash(str(e), "error")
+        return redirect(request.form.get("next") or url_for("service.meters", asset_id=a.id))
+    return render_template("service/meters.html", asset=a, meters=meter_svc.meters_for(a), kinds=METER_KINDS,
+                           rows=meter_svc.history(a, 200))
 
 
 # ============================================================================ contracts (FR-14)

@@ -16,6 +16,11 @@ def today_local() -> date:
     return now_local().date()
 
 
+def local_date(v: datetime) -> date:
+    """The India date of a stored (UTC) timestamp."""
+    return to_local(v).date()
+
+
 def fmt_date(v) -> str:
     if v is None or v == "":
         return ""

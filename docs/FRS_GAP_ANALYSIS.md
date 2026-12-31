@@ -39,8 +39,8 @@ Legend: **Done** = met by existing code · **Partial** = exists but short of the
 
 | Req | Status | Notes |
 |---|---|---|
-| FR-4.1 PM schedules | Partial | Calendar only; no meter-based or whichever-first. |
-| FR-4.2 PM checklists & gates | Partial | Pass/fail/NA + auto ticket on fail; no numeric tolerances or photo-mandatory steps. |
+| FR-4.1 PM schedules | **Done (slice 5a)** | Calendar, meter (hours / cycles / km) or whichever first; due date projected from usage, pulled to today when the meter is reached. |
+| FR-4.2 PM checklists & gates | **Done (slices 4, 5a)** | Pass/fail/NA, numeric min/max tolerances, `[photo]` steps need photo proof, follow-up ticket on failure. |
 | FR-4.3 Rapid fault intake (QR) | **Done** | Symptom codes added (slice 3). |
 | FR-4.4 SLA & escalation | **Done (slice 3)** | Tier matrix, pause while pending parts, auto-assign / reassign, 3 escalation levels. |
 | FR-4.5 RCA (5-Why, failure codes, CAPA) | **Done (slice 3)** | Failure mode / cause / remedy codes, 5-Why, fishbone, CAPA link. |

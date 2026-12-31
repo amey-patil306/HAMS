@@ -6,7 +6,8 @@
 <div class="box tight"><table class="kv compact">
   <tr><th>Asset</th><td><a href="{{ url_for('assets.detail', asset_id=wo.asset.id) }}">{{ wo.asset.tag }}</a> — {{ wo.asset.name }} {{ status_pill(wo.asset.status) }}</td></tr>
   <tr><th>Plan</th><td>{{ wo.plan.name }} · {{ wo.plan.frequency_label }}{% if wo.plan.agency %} · {{ wo.plan.agency }}{% endif %}</td></tr>
-  <tr><th>Due</th><td>{{ wo.due_date|d }}{% if wo.status == 'open' and wo.due_date < today %} <span class="pill reject">OVERDUE</span>{% endif %}</td></tr>
+  <tr><th>Due</th><td>{{ wo.due_date|d }}{% if wo.due_meter is not none %} or at {{ wo.due_meter.normalize() }} {{ meter_kinds[wo.plan.meter]|lower if wo.plan.meter in meter_kinds else '' }}{% endif %}{% if wo.due_reason == 'meter' %} <span class="pill change">meter</span>{% endif %}{% if wo.status == 'open' and wo.due_date < today %} <span class="pill reject">OVERDUE</span>{% endif %}
+    {% if meter_now %}<div class="small muted">Meter now: {{ meter_now.value.normalize() }} ({{ meter_now.read_at|dt }})</div>{% endif %}</td></tr>
   {% if wo.status == 'done' %}
   <tr><th>Done</th><td>{{ wo.completed_on|d }} by {{ wo.engineer_name or (wo.completed_by.full_name if wo.completed_by) }} {% if not wo.done_on_time %}(late){% endif %}</td></tr>
   <tr><th>Result</th><td><span class="pill {{ 'ok' if wo.outcome == 'pass' else 'reject' }}">{{ wo.outcome|upper }}</span></td></tr>
@@ -15,12 +16,13 @@
     {% if wo.reference_asset %}<a href="{{ url_for('assets.detail', asset_id=wo.reference_asset.id) }}">{{ wo.reference_asset.tag }}</a> {{ wo.reference_asset.name }}{% else %}{{ wo.reference_standard }}{% endif %}
     {% if wo.reference_cert_no %}<span class="small muted">· cert {{ wo.reference_cert_no }}{% if wo.reference_cert_expiry %}, valid to {{ wo.reference_cert_expiry|d }}{% endif %}</span>{% endif %}</td></tr>{% endif %}
   {% if oot %}<tr><th>Out of tolerance</th><td><a href="{{ url_for('calibration.oot', oot_id=oot.id) }}">{{ oot.number }}</a> <span class="pill {{ 'reject' if oot.status == 'open' else 'ok' }}">{{ oot.status|capitalize }}</span></td></tr>{% endif %}
-  <tr><th>Next due</th><td>{{ wo.next_due|d }}</td></tr>
+  {% if wo.meter_at_completion is not none %}<tr><th>Meter at completion</th><td>{{ wo.meter_at_completion.normalize() }}</td></tr>{% endif %}
+  <tr><th>Next due</th><td>{{ next_due_label(wo) }}</td></tr>
   {% if wo.notes %}<tr><th>Notes</th><td>{{ wo.notes }}</td></tr>{% endif %}
   {% endif %}
 </table></div>
 {% if wo.status == 'done' %}
-<div class="box tight"><h3>Checklist</h3><table class="compact">{% for item, r in (wo.results or {}).items() %}<tr><td>{{ item }}</td><td><span class="pill {{ 'ok' if r == 'pass' else ('reject' if r == 'fail' else '') }}">{{ r|upper }}</span></td></tr>{% endfor %}</table></div>
+<div class="box tight"><h3>Checklist</h3><table class="compact">{% for item, r in (wo.results or {}).items() %}<tr><td>{{ step_label(item) }}{% if needs_photo(item) %} <span class="pill">photo</span>{% endif %}</td><td><span class="pill {{ 'ok' if r == 'pass' else ('reject' if r == 'fail' else '') }}">{{ r|upper }}</span></td></tr>{% endfor %}</table></div>
 {% if wo.readings %}<div class="box tight"><h3>Readings</h3><table class="compact">
   <tr><th>Reading</th><th>Limits</th><th>As found</th><th>As left</th></tr>
   {% for m in wo.plan.measurements or [] %}{% set r = wo.readings.get(m.name) %}{% if r %}
@@ -37,7 +39,7 @@
 <div class="box"><h3>Record completion</h3>
 <form method="post" enctype="multipart/form-data">{{ csrf() }}
   <table class="compact checklist">{% for item in wo.plan.checklist %}
-    <tr><td>{{ item }}</td><td class="nowrap">
+    <tr><td>{{ step_label(item) }}{% if needs_photo(item) %}<label class="small">Photo proof (required)<input type="file" name="p{{ loop.index0 }}" accept=".jpg,.jpeg,.png" required></label>{% endif %}</td><td class="nowrap">
       <label><input type="radio" name="r{{ loop.index0 }}" value="pass" required> Pass</label>
       <label><input type="radio" name="r{{ loop.index0 }}" value="fail"> Fail</label>
       <label><input type="radio" name="r{{ loop.index0 }}" value="na"> N/A</label></td></tr>{% endfor %}</table>
@@ -58,6 +60,7 @@
   </fieldset>
   <label>This certificate valid to<input type="date" name="certificate_expires_on"><span class="help">Leave blank to use the next due date.</span></label>
   {% endif %}
+  {% if wo.plan.uses_meter %}<label>{{ meter_kinds[wo.plan.meter] }} reading now (required)<input name="meter_value" inputmode="decimal" required{% if meter_now %} min="{{ meter_now.value }}"{% endif %}></label>{% endif %}
   <label>Date done<input type="date" name="completed_on" value="{{ today.isoformat() }}" max="{{ today.isoformat() }}"></label>
   <label>Engineer / agency<input name="engineer_name" value="{{ current_user.full_name }}" maxlength="120"></label>
   <label>Certificate / report no.{% if wo.plan_type != 'pm' %} (required){% endif %}<input name="certificate_no" maxlength="80" {{ 'required' if wo.plan_type != 'pm' }}></label>

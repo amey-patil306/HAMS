@@ -251,7 +251,10 @@ def detail(asset_id):
                                                                 Disposal.status.in_(["requested", "approved"]))).scalar(),
         attachments=att_svc.for_entity("asset", asset.id), att_kinds=att_svc.KINDS,
         departments=master_svc.options("department"), locations=master_svc.options("location"),
-        book_value=None)
+        book_value=None, meters=[])
+    if can(P.SERVICE_VIEW) or can(P.METER_LOG):
+        from ..services.meters import meters_for
+        extra["meters"] = meters_for(asset)
     if can(P.FINANCE_VIEW):
         from ..services.depreciation import current_book_value
         extra["book_value"] = current_book_value(asset)

@@ -11,19 +11,23 @@
     <label class="check"><input type="radio" name="target" value="asset" {{ 'checked' if plan and plan.asset_id }}> One asset</label>
     <label>Asset tag<input name="asset_tag" value="{{ plan.asset.tag if plan and plan.asset }}"></label>
   </fieldset>
+  <label>Due by<select name="trigger">{% for k, l in triggers.items() %}<option value="{{ k }}" {{ 'selected' if plan and plan.trigger == k }}>{{ l }}</option>{% endfor %}</select>
+    <span class="help">Meter: by operating hours, cycles or km. Whichever comes first: the calendar date or the meter reading.</span></label>
   <div class="grid-2">
-    <label>Every<input name="frequency_value" type="number" min="1" required value="{{ plan.frequency_value if plan else 3 }}"></label>
+    <label>Every (calendar)<input name="frequency_value" type="number" min="1" value="{{ plan.frequency_value if plan and plan.frequency_value else (3 if not plan else '') }}"></label>
     <label>Unit<select name="frequency_unit"><option value="months" {{ 'selected' if not plan or plan.frequency_unit == 'months' }}>months</option><option value="days" {{ 'selected' if plan and plan.frequency_unit == 'days' }}>days</option></select></label>
+    <label>Meter<select name="meter"><option value="">—</option>{% for k, l in meter_kinds.items() %}<option value="{{ k }}" {{ 'selected' if plan and plan.meter == k }}>{{ l }}</option>{% endfor %}</select></label>
+    <label>Every (meter)<input name="meter_interval" inputmode="decimal" value="{{ plan.meter_interval.normalize() if plan and plan.meter_interval else '' }}" placeholder="e.g. 500"></label>
   </div>
-  <label>Checklist (one item per line)<textarea name="checklist" rows="6" required>{{ (plan.checklist or [])|join('\n') if plan }}</textarea></label>
+  <label>Checklist (one item per line; start a line with [photo] to require photo proof)<textarea name="checklist" rows="6" required>{{ (plan.checklist or [])|join('\n') if plan }}</textarea></label>
   <label>Numeric readings and tolerances (optional, one per line)
     <textarea name="measurements" rows="4" class="mono" placeholder="Flow rate | ml/h | 100 | 95 | 105">{{ measurements_text }}</textarea>
     <span class="help">Format: name | unit | nominal | min | max. The engineer enters the as-found reading (and as-left if adjusted). A reading outside min–max fails the work. An as-found reading out of tolerance on a calibration opens an OOT investigation.</span></label>
   <label>Team<select name="team"><option value="biomedical">Biomedical</option><option value="it" {{ 'selected' if plan and plan.team == 'it' }}>IT</option><option value="vendor" {{ 'selected' if plan and plan.team == 'vendor' }}>Vendor</option></select></label>
   <label>Agency (calibration lab / vendor)<input name="agency" value="{{ plan.agency if plan and plan.agency }}"></label>
-  <label>First due date<input type="date" name="start_date" value="{{ (plan.start_date if plan else today).isoformat() }}"></label>
+  <label>First due date (calendar); meter counting starts from the reading on this date<input type="date" name="start_date" value="{{ (plan.start_date if plan else today).isoformat() }}"></label>
   <label>Active<select name="active"><option value="1">Yes</option><option value="0" {{ 'selected' if plan and not plan.active }}>No</option></select></label>
   <div class="btn-row"><button type="submit">Save</button> <a class="btn secondary" href="{{ url_for('service.plans') }}">Cancel</a></div>
-  <p class="help">Work orders are created 30 days before each due date. The next due date is counted from the day the work is actually done.</p>
+  <p class="help">Work orders are created 30 days before each due date. The next due date is counted from the day the work is actually done. For meter triggers, the due date is projected from the asset's recent usage, and moves to today as soon as the meter reaches the due reading.</p>
 </form></div>
 {% endblock %}

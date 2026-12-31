@@ -108,6 +108,11 @@ class Ticket(TimestampMixin, db.Model):
         return int((end - self.opened_at).total_seconds() // 60)
 
 
+METER_KINDS = {"hours": "Operating hours", "cycles": "Cycles / shots", "km": "Kilometres"}
+METER_UNITS = {"hours": "hours", "cycles": "cycles", "km": "km"}
+PLAN_TRIGGERS = {"calendar": "Calendar", "meter": "Meter reading", "either": "Whichever comes first"}
+
+
 class MaintenancePlan(TimestampMixin, db.Model):
     """A plan for one asset, or for every asset of a model (FR-13)."""
     __tablename__ = "maintenance_plan"
@@ -120,8 +125,12 @@ class MaintenancePlan(TimestampMixin, db.Model):
     plan_type: Mapped[str] = mapped_column(String(20), nullable=False, default=PlanType.PM.value)
     asset_id: Mapped[int | None] = mapped_column(ForeignKey("asset.id"))
     model_id: Mapped[int | None] = mapped_column(ForeignKey("asset_model.id"))
-    frequency_value: Mapped[int] = mapped_column(Integer, nullable=False)
+    frequency_value: Mapped[int | None] = mapped_column(Integer)  # blank for meter-only plans
     frequency_unit: Mapped[str] = mapped_column(String(10), nullable=False, default="months")  # days / months
+    # FRS FR-4.1: calendar, meter (hours / cycles / km) or whichever comes first
+    trigger: Mapped[str] = mapped_column(String(10), nullable=False, default="calendar", server_default="calendar")
+    meter: Mapped[str | None] = mapped_column(String(20))
+    meter_interval: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
     checklist: Mapped[list] = mapped_column(JSON, nullable=False, default=list)
     measurements: Mapped[list | None] = mapped_column(JSON)  # [{name, unit, nominal, min, max}] (FRS FR-4.2, 5.1)
     team: Mapped[str] = mapped_column(String(30), nullable=False, default="biomedical")  # biomedical / it / vendor
@@ -138,7 +147,15 @@ class MaintenancePlan(TimestampMixin, db.Model):
 
     @property
     def frequency_label(self) -> str:
-        return f"every {self.frequency_value} {self.frequency_unit}"
+        cal = f"every {self.frequency_value} {self.frequency_unit}" if self.frequency_value else ""
+        if self.trigger == "calendar" or not self.meter:
+            return cal
+        m = f"every {self.meter_interval.normalize():f} {METER_UNITS.get(self.meter, self.meter)}"
+        return m if self.trigger == "meter" else f"{cal} or {m}, whichever first"
+
+    @property
+    def uses_meter(self) -> bool:
+        return self.trigger in ("meter", "either") and bool(self.meter)
 
 
 class WorkOrder(TimestampMixin, db.Model):
@@ -170,6 +187,10 @@ class WorkOrder(TimestampMixin, db.Model):
     reference_cert_no: Mapped[str | None] = mapped_column(String(100))
     reference_cert_expiry: Mapped[date | None] = mapped_column(Date)
     certificate_expires_on: Mapped[date | None] = mapped_column(Date)
+    # FRS FR-4.1 meter triggers
+    due_meter: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    meter_at_completion: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    due_reason: Mapped[str | None] = mapped_column(String(10))  # calendar / meter
 
     plan = relationship("MaintenancePlan")
     asset = relationship("Asset", foreign_keys=[asset_id])
@@ -414,3 +435,29 @@ class OotImpact(db.Model):
     @property
     def decision_label(self) -> str:
         return OOT_DECISIONS.get(self.decision, self.decision)
+
+
+class MeterReading(db.Model):
+    """FRS FR-4.1: operating hours, cycles or km logged against an asset. Never decreases except on a
+    recorded meter reset (meter replaced or rolled over)."""
+    __tablename__ = "meter_reading"
+    __audit__ = True
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    asset_id: Mapped[int] = mapped_column(ForeignKey("asset.id"), nullable=False)
+    meter: Mapped[str] = mapped_column(String(20), nullable=False)
+    value: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    read_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow)
+    source: Mapped[str] = mapped_column(String(15), nullable=False, default="manual")  # manual / work_order / api
+    reset: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
+    note: Mapped[str | None] = mapped_column(String(300))
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    work_order_id: Mapped[int | None] = mapped_column(ForeignKey("work_order.id"))
+
+    asset = relationship("Asset")
+    user = relationship("User")
+    __table_args__ = (Index("ix_meter_reading_asset_meter", "asset_id", "meter", "read_at"),)
+
+    @property
+    def meter_label(self) -> str:
+        return METER_KINDS.get(self.meter, self.meter)
