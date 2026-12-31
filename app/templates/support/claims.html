@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager, tabs %}
+{% set title = "Warranty & AMC claims" %}
+{% block content %}
+<p><a href="{{ url_for('support.scorecard') }}">Vendor scorecard →</a></p>
+{{ tabs([('open', 'Open'), ('resolved', 'Resolved'), ('rejected', 'Rejected'), ('closed', 'Closed'), ('all', 'All')], show, 'support.claims') }}
+<div class="box"><div class="table-wrap"><table class="compact">
+  <tr><th>Claim</th><th>Asset</th><th>Vendor</th><th>Under</th><th>Logged</th><th>Response</th><th>Status</th></tr>
+  {% for c in page.items %}
+  <tr><td><a href="{{ url_for('support.claim', claim_id=c.id) }}">{{ c.number }}</a></td><td>{{ c.asset.tag }} {{ c.asset.name }}</td>
+    <td>{{ c.supplier.name }}</td><td>{{ 'Warranty' if c.basis == 'warranty' else (c.contract.contract_type ~ ' ' ~ c.contract.number) }}</td>
+    <td class="nowrap">{{ c.logged_at|dt }}</td>
+    <td>{% if c.response_hours is not none %}{{ c.response_hours }} h{% endif %}{% if c.response_met is true %} <span class="pill ok">SLA met</span>{% elif c.response_met is false %} <span class="pill reject">SLA missed</span>{% endif %}</td>
+    <td><span class="pill {{ 'change' if c.status in ('open', 'attended') else ('reject' if c.status == 'rejected' else 'ok') }}">{{ c.status_label }}</span></td></tr>
+  {% else %}<tr><td colspan="7" class="muted">No claims. Log one from an asset's page.</td></tr>{% endfor %}
+</table></div>{{ pager(page) }}</div>
+{% endblock %}

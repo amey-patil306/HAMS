@@ -72,6 +72,7 @@
         <td>{% if w.status == 'done' %}<span class="pill {{ 'ok' if w.outcome == 'pass' else 'reject' }}">{{ w.outcome|upper }}</span> {{ w.completed_on|d }}{% elif w.due_date < today_date %}<span class="pill reject">OVERDUE</span>{% else %}Open{% endif %}</td></tr>{% endfor %}
       </table></div>
     {% endif %}
+    {% if active_swap %}<p class="notice">{% if active_swap.primary_id == asset.id %}Away for {{ active_swap.reason_label|lower }} until {{ active_swap.due_back|d }}; <a href="{{ url_for('assets.detail', asset_id=active_swap.standin.id) }}">{{ active_swap.standin.tag }}</a> is standing in ({{ active_swap.number }}).{% else %}Standing in for <a href="{{ url_for('assets.detail', asset_id=active_swap.primary.id) }}">{{ active_swap.primary.tag }}</a> until {{ active_swap.due_back|d }} ({{ active_swap.number }}).{% endif %}</p>{% endif %}
     <div id="structure"></div>
     {% if asset.parent or asset.components %}
     <div class="box tight"><h3>Assembly</h3><table class="kv compact">
@@ -117,6 +118,12 @@
     </details>
     {% endif %}
 
+    {% if (can(P.SWAP_MANAGE) or can(P.CLAIM_MANAGE)) and asset.status not in ('disposed', 'condemned') %}
+    <div class="btn-row">
+      {% if can(P.SWAP_MANAGE) %}{% if active_swap %}<a class="btn secondary" href="{{ url_for('support.swaps') }}">Swap {{ active_swap.number }}</a>{% else %}<a class="btn secondary" href="{{ url_for('support.swap_new', asset_id=asset.id) }}">Stand-in while away</a>{% endif %}{% endif %}
+      {% if can(P.CLAIM_MANAGE) %}<a class="btn secondary" href="{{ url_for('support.claim_new', asset_id=asset.id) }}">Warranty / AMC claim</a>{% endif %}
+    </div>
+    {% endif %}
     {% if can(P.ASSET_EDIT_TECH) and asset.status not in ('disposed', 'condemned') %}
     <details>
       <summary>Assembly &amp; documents</summary>

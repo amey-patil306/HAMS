@@ -39,6 +39,7 @@ class AssetStatus(StrEnum):
     IN_STORE = "in_store"
     IN_USE = "in_use"
     IN_TRANSIT = "in_transit"
+    IDLE = "idle"  # FRS lifecycle: Idle / Standby
     UNDER_MAINTENANCE = "under_maintenance"
     OUT_OF_SERVICE = "out_of_service"
     ON_HOLD = "on_hold"  # QA hold tag: quarantined pending calibration / OOT review (FRS FR-5.1)
@@ -62,6 +63,7 @@ STATUS_LABELS = {
     AssetStatus.IN_STORE: "In store",
     AssetStatus.IN_USE: "Allocated / In use",
     AssetStatus.IN_TRANSIT: "In transit",
+    AssetStatus.IDLE: "Idle / Standby",
     AssetStatus.UNDER_MAINTENANCE: "Under maintenance",
     AssetStatus.OUT_OF_SERVICE: "Out of service (unsafe)",
     AssetStatus.ON_HOLD: "Quarantined / On hold (QA)",

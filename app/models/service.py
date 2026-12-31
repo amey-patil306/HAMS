@@ -492,3 +492,58 @@ class DocumentLink(TimestampMixin, db.Model):
     @property
     def kind_label(self) -> str:
         return DOC_KINDS.get(self.kind, self.kind)
+
+
+CLAIM_STATUSES = {"open": "Logged with vendor", "attended": "Vendor attended", "resolved": "Resolved",
+                  "rejected": "Rejected by vendor", "closed": "Closed"}
+
+
+class ServiceClaim(TimestampMixin, db.Model):
+    """FRS FR-5.3: a claim made under warranty or an AMC / CMC, with the vendor's response."""
+    __tablename__ = "service_claim"
+    __audit__ = True
+    __audit_exclude__ = {"updated_at"}
+    __audit_label__ = "number"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    number: Mapped[str] = mapped_column(String(20), nullable=False, unique=True)
+    basis: Mapped[str] = mapped_column(String(10), nullable=False)  # warranty / contract
+    asset_id: Mapped[int] = mapped_column(ForeignKey("asset.id"), nullable=False, index=True)
+    supplier_id: Mapped[int] = mapped_column(ForeignKey("supplier.id"), nullable=False, index=True)
+    contract_id: Mapped[int | None] = mapped_column(ForeignKey("contract.id"), index=True)
+    ticket_id: Mapped[int | None] = mapped_column(ForeignKey("ticket.id"))
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    vendor_reference: Mapped[str | None] = mapped_column(String(100))
+    logged_at: Mapped[datetime] = mapped_column(UTCDateTime, nullable=False, default=utcnow)
+    attended_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    resolved_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, default="open", index=True)
+    amount_claimed: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    amount_recovered: Mapped[Decimal | None] = mapped_column(Numeric(14, 2))
+    outcome_note: Mapped[str | None] = mapped_column(Text)
+    logged_by_id: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+
+    asset = relationship("Asset")
+    supplier = relationship("Supplier")
+    contract = relationship("Contract")
+    ticket = relationship("Ticket")
+    logged_by = relationship("User")
+
+    @property
+    def status_label(self) -> str:
+        return CLAIM_STATUSES.get(self.status, self.status)
+
+    @property
+    def response_hours(self) -> float | None:
+        if self.attended_at is None:
+            return None
+        return round((self.attended_at - self.logged_at).total_seconds() / 3600, 1)
+
+    @property
+    def response_met(self) -> bool | None:
+        """Against the contract's response time; None when there is no SLA or no response yet."""
+        if self.contract is None or not self.contract.response_hours:
+            return None
+        if self.attended_at is None:
+            return False if (utcnow() - self.logged_at).total_seconds() / 3600 > self.contract.response_hours else None
+        return self.response_hours <= self.contract.response_hours
