@@ -22,6 +22,6 @@
       {% elif t.is_loan and t.status == 'accepted' %}
         <form method="post" action="{{ url_for('control.transfer_action', transfer_id=t.id, action='return') }}" class="inline">{{ csrf() }}<button class="small secondary" type="submit">Record return</button></form>
       {% endif %}</td></tr>
-  {% else %}<tr><td colspan="7" class="muted">Nothing here.</td></tr>{% endfor %}
+  {% else %}<tr><td colspan="7" class="muted">No transfers or loans in this view.</td></tr>{% endfor %}
 </table></div>{{ pager(page) }}</div>
 {% endblock %}

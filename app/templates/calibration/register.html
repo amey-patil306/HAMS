@@ -28,10 +28,10 @@
   {% for r in rows %}
   <tr><td><a href="{{ url_for('assets.detail', asset_id=r.asset.id) }}">{{ r.asset.tag }}</a> {{ r.asset.name }} {{ status_pill(r.asset.status) }}{% if r.safety_critical %} <span class="pill reject" title="Safety-critical">SC</span>{% endif %}</td>
     <td>{{ r.plan.type_label }} · {{ r.plan.frequency_label }}</td>
-    <td>{% if r.last %}<a href="{{ url_for('service.work_order', wo_id=r.last.id) }}">{{ r.last.completed_on|d }}</a>{% if r.last.reference_asset %}<div class="small muted">std {{ r.last.reference_asset.tag }}</div>{% elif r.last.reference_standard %}<div class="small muted">std {{ r.last.reference_standard }}</div>{% endif %}{% else %}—{% endif %}</td>
+    <td class="nowrap">{% if r.last %}<a href="{{ url_for('service.work_order', wo_id=r.last.id) }}">{{ r.last.completed_on|d }}</a>{% if r.last.reference_asset %}<div class="small muted">std {{ r.last.reference_asset.tag }}</div>{% elif r.last.reference_standard %}<div class="small muted">std {{ r.last.reference_standard }}</div>{% endif %}{% else %}—{% endif %}</td>
     <td>{% if r.last %}<span class="pill {{ 'ok' if r.last.outcome == 'pass' else 'reject' }}">{{ r.last.outcome|upper }}</span>{% if r.last.out_of_tolerance %} <span class="pill reject">OOT</span>{% endif %}{% endif %}</td>
-    <td>{{ r.expiry|d if r.expiry else '—' }}</td>
-    <td>{% if r.open %}<a href="{{ url_for('service.work_order', wo_id=r.open.id) }}">{{ r.due|d }}</a>{% else %}{{ r.due|d if r.due else '—' }}{% endif %}</td>
+    <td class="nowrap">{{ r.expiry|d if r.expiry else '—' }}</td>
+    <td class="nowrap">{% if r.open %}<a href="{{ url_for('service.work_order', wo_id=r.open.id) }}">{{ r.due|d }}</a>{% else %}{{ r.due|d if r.due else '—' }}{% endif %}</td>
     <td><span class="pill {{ {'overdue': 'reject', 'failed': 'reject', 'due_soon': 'change', 'ok': 'ok'}[r.state] }}">{{ states[r.state] }}</span></td></tr>
   {% else %}<tr><td colspan="7" class="muted">No calibration or electrical-safety schedules. Add plans under PM &amp; calibration.</td></tr>{% endfor %}
 </table></div></div>

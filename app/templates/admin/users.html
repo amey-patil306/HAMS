@@ -1,6 +1,7 @@
 {% extends "base.html" %}
-{% from "_macros.html" import csrf, pager %}
+{% from "_macros.html" import csrf, pager, icon %}
 {% set title = "Users" %}
+{% block page_actions %}<a class="btn" href="{{ url_for('admin.user_edit') }}">{{ icon('plus') }}Add user</a>{% endblock %}
 {% block content %}
 <form class="box tight" method="get" data-autosubmit>
   <div class="row">
@@ -8,8 +9,6 @@
     <label>Role<select name="role"><option value="">All</option>{% for r in roles %}<option value="{{ r.value }}" {{ 'selected' if role == r.value }}>{{ r.label }}</option>{% endfor %}</select></label>
     <label>Show<select name="show"><option value="active" {{ 'selected' if show == 'active' }}>Active</option><option value="disabled" {{ 'selected' if show == 'disabled' }}>Disabled</option><option value="all" {{ 'selected' if show == 'all' }}>All</option></select></label>
     <button type="submit">Search</button>
-    <span class="spacer"></span>
-    <a class="btn" href="{{ url_for('admin.user_edit') }}">+ Add user</a>
   </div>
 </form>
 <div class="box">

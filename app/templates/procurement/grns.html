@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-{% from "_macros.html" import pager, tabs %}
+{% from "_macros.html" import pager, tabs, icon %}
 {% set title = "Goods received notes (GRN)" %}
+{% block page_actions %}<a class="btn secondary" href="{{ url_for('procurement.commissioning') }}">CWIP register: {{ cwip_count }} asset(s), {{ cwip_value|money }}</a>
+  {% if can(P.GRN_MANAGE) %}<a class="btn" href="{{ url_for('procurement.grn_edit') }}">{{ icon('plus') }}New GRN</a>{% endif %}{% endblock %}
 {% block content %}
-<div class="btn-row">{% if can(P.GRN_MANAGE) %}<a class="btn" href="{{ url_for('procurement.grn_edit') }}">New GRN</a>{% endif %}
-  <a class="btn secondary" href="{{ url_for('procurement.commissioning') }}">CWIP register: {{ cwip_count }} asset(s), {{ cwip_value|money }}</a></div>
 {{ tabs([('all', 'All'), ('draft', 'Drafts'), ('posted', 'Posted'), ('cancelled', 'Cancelled')], show, 'procurement.grns') }}
 <form class="filters" method="get"><input type="hidden" name="show" value="{{ show }}">
   <input name="q" value="{{ q }}" placeholder="GRN, PO, invoice or supplier"><button type="submit">Search</button></form>

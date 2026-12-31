@@ -1,6 +1,7 @@
 {% extends "base.html" %}
-{% from "_macros.html" import csrf %}
+{% from "_macros.html" import csrf, icon %}
 {% set title = "Verification #" ~ v.id ~ " — " ~ v.scope_label %}
+{% block page_actions %}<a class="btn secondary" href="{{ url_for('control.report', key='verification') }}">{{ icon('chart') }}Verification report</a>{% endblock %}
 {% block content %}
 <div class="stats">
   <span class="stat">Found<b>{{ r.found|length }}</b></span>
@@ -26,5 +27,4 @@
   <div class="btn-row"><button type="submit">Sign off</button></div>
   <p class="help">Not-found assets are not marked missing automatically; do that from each asset after a search.</p></form></div>
 {% endif %}
-<div class="btn-row"><a class="btn secondary" href="{{ url_for('control.report', key='verification') }}">Verification report</a></div>
 {% endblock %}

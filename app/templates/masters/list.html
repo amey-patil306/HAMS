@@ -1,19 +1,16 @@
 {% extends "base.html" %}
-{% from "_macros.html" import csrf, pager %}
+{% from "_macros.html" import csrf, pager, icon %}
 {% set title = "Masters: " ~ spec.title %}
+{% block page_actions %}<a class="btn secondary" href="{{ url_for('masters.merge', kind=spec.kind) }}">Merge duplicates</a>
+  <a class="btn" href="{{ url_for('masters.edit', kind=spec.kind) }}">{{ icon('plus') }}Add {{ spec.singular }}</a>{% endblock %}
 {% block content %}
-<div class="btn-row noprint">
-  {% for k, s in specs.items() %}<a class="btn small {{ '' if k == spec.kind else 'secondary' }}" href="{{ url_for('masters.index', kind=k) }}">{{ s.title }}</a>{% endfor %}
-</div>
+<div class="tabs">{% for k, s in specs.items() %}<a class="{{ 'active' if k == spec.kind }}" href="{{ url_for('masters.index', kind=k) }}">{{ s.title }}</a>{% endfor %}</div>
 <form class="box tight" method="get" data-autosubmit>
   <div class="row">
     <label class="grow">Search<input name="q" value="{{ q }}"></label>
     <label>Show<select name="show"><option value="active" {{ 'selected' if show == 'active' }}>Active</option>
       <option value="inactive" {{ 'selected' if show == 'inactive' }}>Inactive / merged</option><option value="all" {{ 'selected' if show == 'all' }}>All</option></select></label>
     <button type="submit">Search</button>
-    <span class="spacer"></span>
-    <a class="btn secondary" href="{{ url_for('masters.merge', kind=spec.kind) }}">Merge duplicates</a>
-    <a class="btn" href="{{ url_for('masters.edit', kind=spec.kind) }}">+ Add {{ spec.singular }}</a>
   </div>
 </form>
 <div class="box">

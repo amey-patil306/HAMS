@@ -2,8 +2,7 @@
 {% from "_macros.html" import csrf %}
 {% set title = "Settings" %}
 {% block content %}
-<div class="btn-row noprint"><a class="btn small" href="{{ url_for('admin.settings_page') }}">Settings</a>
-  <a class="btn small secondary" href="{{ url_for('admin.backups') }}">Backups</a></div>
+<div class="tabs"><a class="active" href="{{ url_for('admin.settings_page') }}">Settings</a><a href="{{ url_for('admin.backups') }}">Backups</a></div>
 <form method="post" class="box">
   {{ csrf() }}
   <div class="grid wide">

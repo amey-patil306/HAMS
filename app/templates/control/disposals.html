@@ -11,6 +11,6 @@
     <td class="nowrap">{{ d.created_at|dt }}<div class="small muted">{{ d.requested_by.full_name }}</div></td>
     <td>{{ d.status|capitalize }}{% if d.finance_required and d.status == 'requested' %} <span class="pill change">Finance approval</span>{% endif %}</td>
     {% if can(P.FINANCE_VIEW) %}<td class="right">{{ d.book_value|money if d.book_value is not none }}</td>{% endif %}</tr>
-  {% else %}<tr><td colspan="5" class="muted">Nothing here.</td></tr>{% endfor %}
+  {% else %}<tr><td colspan="5" class="muted">No condemnation requests in this view.</td></tr>{% endfor %}
 </table></div>{{ pager(page) }}</div>
 {% endblock %}

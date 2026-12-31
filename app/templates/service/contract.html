@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% from "_macros.html" import csrf, status_pill %}
+{% from "_macros.html" import csrf, status_pill, icon %}
 {% set title = c.contract_type ~ " " ~ c.number %}
+{% block page_actions %}{% if can(P.CONTRACT_MANAGE) %}<a class="btn secondary" href="{{ url_for('service.contract_edit', contract_id=c.id) }}">{{ icon('edit') }}Edit</a>{% endif %}{% endblock %}
 {% block content %}
 {% if vs.days_left < 0 %}<div class="alarm">This contract EXPIRED on {{ c.end_date|d }}.</div>{% elif vs.days_left <= 90 %}<div class="notice">Ends in {{ vs.days_left }} days ({{ c.end_date|d }}). Plan the renewal.</div>{% endif %}
 {% if vs.missed %}<div class="notice">{{ vs.missed }} service visit(s) missed so far ({{ vs.done }} recorded, {{ vs.expected }} expected by today).</div>{% endif %}
-<div class="btn-row">{% if can(P.CONTRACT_MANAGE) %}<a class="btn secondary" href="{{ url_for('service.contract_edit', contract_id=c.id) }}">Edit</a>{% endif %}</div>
 <div class="two-col"><div>
   <div class="box tight"><table class="kv compact">
     <tr><th>Supplier</th><td>{{ c.supplier.name }}{% if c.supplier.phone %} · {{ c.supplier.phone }}{% endif %}</td></tr>

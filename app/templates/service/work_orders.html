@@ -1,10 +1,10 @@
 {% extends "base.html" %}
-{% from "_macros.html" import pager, tabs %}
+{% from "_macros.html" import pager, tabs, icon %}
 {% set title = "PM, calibration and electrical safety" %}
+{% block page_actions %}<a class="btn secondary" href="{{ url_for('control.report', key='pm') }}">{{ icon('chart') }}Compliance report</a>
+  {% if can(P.PM_MANAGE) %}<a class="btn secondary" href="{{ url_for('service.plans') }}">Maintenance plans</a>{% endif %}{% endblock %}
 {% block content %}
 {% if overdue %}<div class="alarm">{{ overdue }} work order(s) are OVERDUE.</div>{% endif %}
-<div class="btn-row">{% if can(P.PM_MANAGE) %}<a class="btn secondary" href="{{ url_for('service.plans') }}">Maintenance plans</a>{% endif %}
-  <a class="btn secondary" href="{{ url_for('control.report', key='pm') }}">Compliance report</a></div>
 {{ tabs([('open', 'Open'), ('overdue', 'Overdue'), ('done', 'Completed'), ('all', 'All')], show, 'service.work_orders') }}
 <form class="filters" method="get"><input type="hidden" name="show" value="{{ show }}">
   <input name="q" value="{{ q }}" placeholder="WO number, tag, asset">

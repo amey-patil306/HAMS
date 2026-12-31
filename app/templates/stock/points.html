@@ -7,7 +7,7 @@
   <tr><th>Name</th><th>Code</th><th>Location</th><th>Department</th><th class="right">Charge-back markup</th><th></th></tr>
   {% for s in rows %}<tr><td>{{ s.name }}{% if not s.active %} <span class="pill unchanged">inactive</span>{% endif %}</td><td>{{ s.code or '' }}</td>
     <td>{{ s.location.name if s.location }}</td><td>{{ s.department.name if s.department }}</td><td class="right">{{ s.markup_percent }}%</td>
-    <td>{% if can(P.STOCK_MANAGE) %}<a href="{{ url_for('stock.points', edit=s.id) }}">Edit</a>{% endif %}</td></tr>
+    <td>{% if can(P.STOCK_MANAGE) %}<a class="btn small secondary" href="{{ url_for('stock.points', edit=s.id) }}">Edit</a>{% endif %}</td></tr>
   {% else %}<tr><td colspan="6" class="muted">No stock points yet.</td></tr>{% endfor %}
 </table></div></div>
 </div>

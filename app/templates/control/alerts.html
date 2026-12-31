@@ -12,7 +12,7 @@
     <td><span class="pill sev-{{ a.severity }}">{{ a.kind }}</span></td>
     <td><a href="{{ a.url }}">{{ a.title }}</a>{% if a.escalated %} <b class="bad">ESCALATED</b>{% endif %}<div class="small muted">{{ a.detail }}</div></td>
     <td>{{ a.department or '' }}</td><td class="nowrap">{{ a.due|d if a.due }}</td></tr>
-  {% else %}<tr><td colspan="5" class="muted">No alerts. 🎉</td></tr>{% endfor %}
+  {% else %}<tr><td colspan="5" class="muted">No alerts. Everything is up to date.</td></tr>{% endfor %}
 </table></div>
 {% if alerts %}<div class="btn-row"><button type="submit" class="secondary">Acknowledge selected</button></div>{% endif %}
 </div></form>

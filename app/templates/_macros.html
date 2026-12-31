@@ -1,8 +1,8 @@
 {% macro csrf() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}
 
 {% macro pager(page) %}
-<div class="pager">
-  <span class="muted">{% if page.total %}Showing {{ page.first_index }}–{{ page.last_index }} of {{ page.total }}{% else %}No records{% endif %}</span>
+{% if page.total %}<div class="pager">
+  <span class="muted">Showing {{ page.first_index }}–{{ page.last_index }} of {{ page.total }}</span>
   {% if page.pages > 1 %}
   <span class="links">
     {% if page.page > 1 %}<a href="{{ page.url(1) }}">« First</a> <a href="{{ page.url(page.page - 1) }}">‹ Prev</a>{% endif %}
@@ -12,7 +12,7 @@
     {% if page.page < page.pages %}<a href="{{ page.url(page.page + 1) }}">Next ›</a> <a href="{{ page.url(page.pages) }}">Last »</a>{% endif %}
   </span>
   {% endif %}
-</div>
+</div>{% endif %}
 {% endmacro %}
 
 {% macro status_pill(status) %}<span class="pill {{ status }}">{{ AssetStatus(status).label }}</span>{% endmacro %}

@@ -6,7 +6,7 @@
 <div class="box"><div class="table-wrap"><table class="compact">
   <tr><th>Swap</th><th>Primary (away)</th><th>Stand-in</th><th>Why</th><th>Started</th><th>Due back</th><th>Status</th><th></th></tr>
   {% for s in page.items %}
-  <tr><td>{{ s.number }}</td>
+  <tr><td class="nowrap">{{ s.number }}</td>
     <td><a href="{{ url_for('assets.detail', asset_id=s.primary.id) }}">{{ s.primary.tag }}</a> {{ s.primary.name }} {{ status_pill(s.primary.status) }}
       <div class="small muted">returns to {{ s.primary_department.name if s.primary_department else 'store' }}{% if s.primary_location %} · {{ s.primary_location.name }}{% endif %}</div></td>
     <td><a href="{{ url_for('assets.detail', asset_id=s.standin.id) }}">{{ s.standin.tag }}</a> {{ s.standin.name }}</td>
