@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% from "_macros.html" import pager, tabs %}
+{% set title = "Goods received notes (GRN)" %}
+{% block content %}
+<div class="btn-row">{% if can(P.GRN_MANAGE) %}<a class="btn" href="{{ url_for('procurement.grn_edit') }}">New GRN</a>{% endif %}
+  <a class="btn secondary" href="{{ url_for('procurement.commissioning') }}">CWIP register: {{ cwip_count }} asset(s), {{ cwip_value|money }}</a></div>
+{{ tabs([('all', 'All'), ('draft', 'Drafts'), ('posted', 'Posted'), ('cancelled', 'Cancelled')], show, 'procurement.grns') }}
+<form class="filters" method="get"><input type="hidden" name="show" value="{{ show }}">
+  <input name="q" value="{{ q }}" placeholder="GRN, PO, invoice or supplier"><button type="submit">Search</button></form>
+<div class="box"><div class="table-wrap"><table class="compact">
+  <tr><th>GRN</th><th>Date</th><th>Supplier</th><th>PO / invoice</th><th class="right">Lines</th><th class="right">Units</th><th class="right">Invoice total</th><th class="right">To CWIP</th><th>Status</th></tr>
+  {% for g in page.items %}{% set c = calcs[g.id] %}
+  <tr><td><a href="{{ url_for('procurement.grn', grn_id=g.id) }}">{{ g.number }}</a></td><td class="nowrap">{{ g.grn_date|d }}</td>
+    <td>{{ g.supplier.name }}</td><td>{{ g.po_number or '' }}{% if g.invoice_number %}<div class="small muted">{{ g.invoice_number }}</div>{% endif %}</td>
+    <td class="right">{{ g.lines|length }}</td><td class="right">{{ g.lines|selectattr('kind', 'equalto', 'asset')|sum(attribute='quantity') }}</td>
+    <td class="right">{{ c.grand_total|money }}</td><td class="right">{{ c.capital_assets|money }}</td>
+    <td><span class="pill {{ 'ok' if g.status == 'posted' else ('unchanged' if g.status == 'cancelled' else 'change') }}">{{ g.status_label }}</span></td></tr>
+  {% else %}<tr><td colspan="9" class="muted">No GRNs.</td></tr>{% endfor %}
+</table></div>{{ pager(page) }}</div>
+{% endblock %}

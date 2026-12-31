@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, select, field_error, status_pill, icon %}
+{% set title = "Commission " ~ asset.tag %}
+{% block content %}
+<div class="box tight"><table class="kv compact">
+  <tr><th>Asset</th><td><a href="{{ url_for('assets.detail', asset_id=asset.id) }}">{{ asset.tag }}</a> — {{ asset.name }} {{ status_pill(asset.status) }}</td></tr>
+  <tr><th>Make / model / serial</th><td>{{ [asset.make.name if asset.make else none, asset.model.name if asset.model else none, asset.serial_no or 'no serial recorded']|select|join(' · ') }}</td></tr>
+  {% if asset.grn_line %}<tr><th>Received</th><td>{{ asset.grn_line.grn.number }} on {{ asset.purchase_date|d }} from {{ asset.grn_line.grn.supplier.name }}{% if asset.grn_line.warranty_months %} · {{ asset.grn_line.warranty_months }} months warranty from commissioning{% endif %}</td></tr>{% endif %}
+</table></div>
+
+{% if asset.status == 'pending_commissioning' %}
+<div class="box"><form method="post" enctype="multipart/form-data">{{ csrf() }}
+  <h3>Checks</h3>
+  <table class="compact checklist">{% for key, label in checks.items() %}{% set chosen = form.get('check_' ~ key) %}
+    <tr class="{{ 'has-error' if errors.get('check.' ~ key) }}"><td>{{ label }}{% if key in must_pass %} <span class="small muted">(must pass)</span>{% endif %}{{ field_error(errors, 'check.' ~ key) }}</td><td class="nowrap">
+      {% for r, rl in results.items() %}{% if not (r == 'na' and key in must_pass) %}
+      <label><input type="radio" name="check_{{ key }}" value="{{ r }}" required {{ 'checked' if chosen == r }}> {{ rl }}</label>
+      {% endif %}{% endfor %}</td></tr>{% endfor %}</table>
+  <label class="{{ 'has-error' if errors.get('baseline_readings') }}">Baseline readings at installation (e.g. leakage current, output, pressure, firmware)
+    <textarea name="baseline_readings" rows="3" required minlength="3">{{ form.get('baseline_readings', '') }}</textarea>{{ field_error(errors, 'baseline_readings') }}</label>
+  <div class="grid-2">
+    <label class="{{ 'has-error' if errors.get('commissioned_on') }}">Commissioned on<input type="date" name="commissioned_on" value="{{ form.get('commissioned_on') or today.isoformat() }}" max="{{ today.isoformat() }}">{{ field_error(errors, 'commissioned_on') }}</label>
+    <div></div>
+    <label>Installed in department{{ select('department_id', departments, form.get('department_id') or asset.department_id or '', blank='— Store —') }}</label>
+    <label>Installed at location{{ select('location_id', locations, form.get('location_id') or asset.location_id or '', blank='— None —') }}</label>
+  </div>
+  <h3>Warranty document</h3>
+  {% if has_warranty %}<p class="small">{{ icon('ok') }} A warranty card is on file for this asset.</p>
+  {% else %}
+  <label>Upload warranty card (PDF / image){% if can(P.ATTACH_UPLOAD) %}<input type="file" name="warranty_file" accept=".pdf,.jpg,.jpeg,.png">{% endif %}</label>
+  <label class="{{ 'has-error' if errors.get('no_warranty_reason') }}">…or, if there is no manufacturer warranty, say why
+    <input name="no_warranty_reason" maxlength="500" value="{{ form.get('no_warranty_reason', '') }}">{{ field_error(errors, 'no_warranty_reason') }}</label>
+  {% endif %}
+  <label>Remarks<textarea name="remarks" rows="2">{{ form.get('remarks', '') }}</textarea></label>
+  <div class="btn-row"><button type="submit">Record commissioning</button> <a class="btn secondary" href="{{ url_for('procurement.commissioning') }}">Cancel</a></div>
+  <p class="help">If every check passes (or is not applicable), the asset is capitalised on the commissioning date and released for use. Any "Fail" is recorded and the asset stays in CWIP.</p>
+</form></div>
+{% else %}
+<div class="notice">This asset is not pending commissioning.</div>
+{% endif %}
+
+{% if history %}
+<h2>Commissioning record</h2>
+<div class="box"><div class="table-wrap"><table class="compact">
+  <tr><th>Date</th><th>By</th><th>Result</th><th>Checks</th><th>Baseline readings</th><th>Remarks</th></tr>
+  {% for h in history %}
+  <tr><td class="nowrap">{{ h.commissioned_on|d }}</td><td>{{ h.performed_by.full_name }}</td>
+    <td><span class="pill {{ 'ok' if h.outcome == 'pass' else 'reject' }}">{{ h.outcome|upper }}</span></td>
+    <td class="small">{% for k, r in h.results.items() %}<div>{{ checks.get(k, k) }}: <b>{{ results.get(r, r) }}</b></div>{% endfor %}</td>
+    <td class="small">{{ h.baseline_readings }}</td>
+    <td class="small">{{ h.remarks or '' }}{% if h.no_warranty_reason %}<div>No warranty: {{ h.no_warranty_reason }}</div>{% endif %}</td></tr>
+  {% endfor %}
+</table></div></div>
+{% endif %}
+{% endblock %}

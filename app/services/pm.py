@@ -16,7 +16,8 @@ from . import tickets as ticket_svc
 from .common import RuleError, add_months, event, next_number, set_status, today
 
 HORIZON_DAYS = 30
-EXCLUDED = (AssetStatus.DISPOSED.value, AssetStatus.CONDEMNED.value)
+EXCLUDED = (AssetStatus.DISPOSED.value, AssetStatus.CONDEMNED.value,
+            AssetStatus.PENDING_COMMISSIONING.value)  # PM starts once commissioned
 
 
 def advance(plan: MaintenancePlan, d: date) -> date:

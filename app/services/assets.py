@@ -302,7 +302,10 @@ def _set_status(asset: Asset, new: AssetStatus):
 
 
 def create(data: dict, *, user_id: int | None, fields=None, event_type=EventType.CREATED,
-           import_batch_id: int | None = None, note: str | None = None, confirm_warnings=True) -> tuple[Asset, list[str]]:
+           import_batch_id: int | None = None, note: str | None = None, confirm_warnings=True,
+           initial_status: AssetStatus | None = None, extra: dict | None = None) -> tuple[Asset, list[str]]:
+    """Register an asset. ``initial_status`` overrides the placement rule (GRN receipts start in
+    CWIP); ``extra`` sets columns that are not form fields (e.g. grn_line_id)."""
     v = validate(data, fields=fields or CREATE_FIELDS)
     vals = v.values
     category = db.session.get(Category, vals["category_id"])
@@ -320,9 +323,9 @@ def create(data: dict, *, user_id: int | None, fields=None, event_type=EventType
     if v.warnings and not confirm_warnings:
         raise AssetError({"__warning__": " ".join(v.warnings)})
     asset = Asset(**{k: val for k, val in vals.items() if k in FIELD_LABELS},
-                  created_by_id=user_id, import_batch_id=import_batch_id)
+                  created_by_id=user_id, import_batch_id=import_batch_id, **(extra or {}))
     location = db.session.get(Location, asset.location_id) if asset.location_id else None
-    asset.status = placement_status(location, asset.department_id).value
+    asset.status = (initial_status or placement_status(location, asset.department_id)).value
     asset.status_changed_at = utcnow()
     db.session.add(asset)
     _event(asset, event_type, to_status=asset.status, to_department_id=asset.department_id,

@@ -1,0 +1,77 @@
+# EAMS FRS — gap analysis against HAMS
+
+Source: *Enterprise Asset & Equipment Management System (EAMS) — Functional Requirement
+Specification* (4 pages, received 2026-12-31). HAMS already implements PRD.txt phases 1–3;
+this table maps every FRS requirement to what exists and what is still to build.
+
+Legend: **Done** = met by existing code · **Partial** = exists but short of the FRS ·
+**Gap** = not built.
+
+## Step 2 — Roles (RBAC)
+
+| FRS persona | HAMS role today | Status |
+|---|---|---|
+| System Admin | `admin` | Done |
+| Asset / Inventory Controller | `store_manager` | Done |
+| Maintenance Planner / Scheduler | engineers hold `pm.manage` | Partial — no separate planner role |
+| Technician / Field Engineer | `biomedical_engineer`, `it_engineer` | Done |
+| Calibration / QA Engineer | — | Gap (needed with OOT, FR-5.2) |
+| Finance / Cost Accountant | `finance` | Done |
+| Department Head / Approver | `department_incharge` | Partial — no capex/opex approvals |
+| Auditor / Read-Only | `auditor` | Done |
+
+## Steps 3–4 — Registry, onboarding, lifecycle
+
+| Req | Status | Notes |
+|---|---|---|
+| FR-1.1 Unique tagging, QR, RFID, serial match | Done | Tags `CHRC/<CAT>/<SUB>/0001`, QR labels, RFID field. DataMatrix not offered. |
+| FR-1.2 Mandatory attributes | Partial | Criticality is High/Medium/Low (FRS: A/B/C — same three tiers). GRN reference added in slice 1. |
+| FR-1.3 Parent-child & BOM links | Gap | No parent asset / spare BOM. |
+| **FR-2.1 GRN ingestion (tax incl./excl., freight, line split)** | **Slice 1** | |
+| **FR-2.2 CWIP → fixed asset on commissioning** | **Slice 1** | |
+| **FR-2.3 Commissioning checklist gates Active** | **Slice 1** | |
+| 4.1 Lifecycle states | Partial | Adds *Pending commissioning* (slice 1). No separate *Idle / Standby*, *Quarantined*. |
+| FR-3.1 Transfers with approval | Done | No gate pass / runtime capture. |
+| FR-3.2 Loaner workflow | Partial | Loans with due-back; no swap / auto-restore of primary. |
+| FR-3.3 Physical verification | Done | Found / elsewhere / missing; no "unregistered" bucket. |
+
+## Steps 5–6 — Maintenance, calibration, warranties
+
+| Req | Status | Notes |
+|---|---|---|
+| FR-4.1 PM schedules | Partial | Calendar only; no meter-based or whichever-first. |
+| FR-4.2 PM checklists & gates | Partial | Pass/fail/NA + auto ticket on fail; no numeric tolerances or photo-mandatory steps. |
+| FR-4.3 Rapid fault intake (QR) | Done | Downtime clock from report. No symptom codes. |
+| FR-4.4 SLA & escalation | Gap | Response/repair times recorded but no timers/escalation. |
+| FR-4.5 RCA (5-Why, failure codes, CAPA) | Partial | Incident root cause / corrective action text only. |
+| FR-4.6 / 4.7 IoT telemetry & alerts | Gap | FRS Phase 3. |
+| FR-5.1 Calibration cycles | Partial | Calibration plans & certificates; not blocking Active when overdue. |
+| FR-5.2 OOT impact | Gap | |
+| FR-5.3 AMC / warranty tracking | Partial | Contracts, visits, 90/60/30 renewal; no claim history / vendor scorecard. |
+
+## Steps 7–8 — Spares, costing, work orders
+
+| Req | Status | Notes |
+|---|---|---|
+| FR-6.1 Multi-stock-point balances | Gap | FRS Phase 1 ("basic spare issue"). |
+| FR-6.2 WO reservations & issues | Gap | Ticket has free-text parts only. |
+| FR-6.3 Chargebacks & markup | Gap | |
+| FR-6.4 Depreciation (SLM, WDV, UoP, period lock) | Partial | SLM/WDV with FY close; no Units-of-Production. |
+| FR-6.5 TCO roll-up | Partial | Ticket cost exists; no aggregated TCO. |
+| FR-7.1 WO lifecycle | Partial | Ticket lifecycle is close; no Approved / QA Verified steps. |
+| FR-7.2 Offline mobile | Gap | FRS Phase 2. |
+| FR-7.3 Digital sign-offs | Partial | Engineer recorded; no supervisor / QA sign-off. |
+
+## Step 9 — Integrations & NFRs
+
+ERP / DMS / SSO integrations: Gap (FRS Phase 2). Append-only audit with who/what/when/before-after/IP: Done.
+TLS (Caddy), backups: Done. AES-256 at rest: depends on disk encryption on the server.
+
+## Build order
+
+1. **Slice 1 — GRN onboarding, CWIP, commissioning (FR-2.1–2.3).** ← in progress
+2. Slice 2 — Spare parts: stock points, balances, reservations and issue against tickets / WOs (FR-6.1, 6.2).
+3. Slice 3 — WO lifecycle with approvals, QA verification and sign-offs (FR-7.1, 7.3); SLA timers & escalation (FR-4.4).
+4. Slice 4 — Calibration/QA role, block-on-overdue calibration, OOT impact (FR-5.1, 5.2).
+5. Slice 5 — Meter-based PM, numeric tolerances (FR-4.1, 4.2); parent-child / BOM (FR-1.3); TCO (FR-6.5).
+6. Later (FRS Phases 2–3): offline mobile, ERP/DMS/SSO, telemetry/PdM, chargebacks.

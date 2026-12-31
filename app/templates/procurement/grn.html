@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf, status_pill %}
+{% set title = "GRN " ~ grn.number %}
+{% block content %}
+{% set diff = calc.invoice_difference %}
+{% if grn.is_draft %}
+<div class="notice">Draft — nothing is in the asset register yet. Posting creates
+  {{ calc.lines|selectattr('line.kind', 'equalto', 'asset')|sum(attribute='line.quantity') }} asset(s) in
+  <b>Pending commissioning (CWIP)</b> and locks this GRN.</div>
+{% endif %}
+{% if diff is not none and (diff > tolerance or diff < -tolerance) %}
+<div class="alarm" role="alert">The lines and charges total {{ calc.grand_total|money }} but the invoice says {{ grn.invoice_total|money }}
+  (difference {{ diff|money }}).{% if grn.is_draft %} The GRN cannot be posted until this is corrected.{% endif %}</div>
+{% endif %}
+
+<div class="detail-head">
+  <div>
+    <h1><span class="tag">{{ grn.number }}</span>{{ grn.supplier.name }}</h1>
+    <div><span class="pill {{ 'ok' if grn.status == 'posted' else ('unchanged' if grn.status == 'cancelled' else 'change') }}">{{ grn.status_label }}</span>
+      <span class="muted small">{{ 'Prices include GST' if grn.tax_mode == 'inclusive' else 'Prices exclude GST' }} ·
+      GST {{ 'recoverable (input credit)' if grn.itc_claimable else 'added to asset cost' }}</span></div>
+  </div>
+  <div class="btn-row noprint">
+    {% if grn.is_draft and can(P.GRN_MANAGE) %}
+      <a class="btn secondary" href="{{ url_for('procurement.grn_edit', grn_id=grn.id) }}">Edit</a>
+      <form method="post" action="{{ url_for('procurement.grn_action', grn_id=grn.id, action='post') }}" data-confirm="Post {{ grn.number }}? The assets will be created and the GRN can no longer be changed.">{{ csrf() }}<button type="submit">Post GRN</button></form>
+      <form method="post" action="{{ url_for('procurement.grn_action', grn_id=grn.id, action='cancel') }}" data-confirm="Cancel draft {{ grn.number }}?">{{ csrf() }}<button type="submit" class="secondary">Cancel draft</button></form>
+    {% endif %}
+    <button type="button" class="secondary" data-print>Print</button>
+  </div>
+</div>
+
+<div class="two-col"><div>
+<div class="box tight"><table class="kv compact">
+  <tr><th>Goods received</th><td>{{ grn.grn_date|d }}{% if grn.location %} at {{ grn.location.name }}{% endif %}{% if grn.department %} for {{ grn.department.name }}{% endif %}</td></tr>
+  {% if grn.po_number %}<tr><th>Purchase order</th><td>{{ grn.po_number }}</td></tr>{% endif %}
+  {% if grn.invoice_number or grn.invoice_date %}<tr><th>Invoice</th><td>{{ grn.invoice_number or '' }}{% if grn.invoice_date %} dated {{ grn.invoice_date|d }}{% endif %}</td></tr>{% endif %}
+  {% if grn.notes %}<tr><th>Notes</th><td>{{ grn.notes }}</td></tr>{% endif %}
+  <tr><th>Entered by</th><td>{{ grn.created_by.full_name if grn.created_by }} on {{ grn.created_at|dt }}</td></tr>
+  {% if grn.posted_at %}<tr><th>Posted by</th><td>{{ grn.posted_by.full_name if grn.posted_by }} on {{ grn.posted_at|dt }}</td></tr>{% endif %}
+</table></div>
+</div><div>
+<div class="box tight"><h3>Totals</h3><table class="kv compact">
+  <tr><th>Taxable value</th><td class="right">{{ calc.taxable|money }}</td></tr>
+  <tr><th>GST</th><td class="right">{{ calc.tax|money }}</td></tr>
+  <tr><th>Freight + installation</th><td class="right">{{ calc.charges|money }}</td></tr>
+  <tr><th><b>Invoice total (calculated)</b></th><td class="right"><b>{{ calc.grand_total|money }}</b></td></tr>
+  {% if grn.invoice_total is not none %}<tr><th>Invoice total (as printed)</th><td class="right">{{ grn.invoice_total|money }}</td></tr>{% endif %}
+  <tr><th>Capitalised to CWIP (assets)</th><td class="right">{{ calc.capital_assets|money }}</td></tr>
+  {% if calc.capital_consumables %}<tr><th>Consumables / spares</th><td class="right">{{ calc.capital_consumables|money }}</td></tr>{% endif %}
+</table></div>
+</div></div>
+
+<h2>Lines</h2>
+<div class="box"><div class="table-wrap"><table class="compact">
+  <tr><th>#</th><th>Item</th><th>Type</th><th class="right">Qty</th><th class="right">Unit price</th><th class="right">GST %</th>
+    <th class="right">Taxable</th><th class="right">GST</th><th class="right">Charges share</th><th class="right">Cost per unit</th></tr>
+  {% for c in calc.lines %}{% set ln = c.line %}
+  <tr><td>{{ ln.line_no }}</td>
+    <td>{{ ln.description }}<div class="small muted">{{ ln.category.name if ln.category }}{% if ln.make %} · {{ ln.make.name }}{% endif %}{% if ln.model %} {{ ln.model.name }}{% endif %}{% if ln.warranty_months %} · {{ ln.warranty_months }} months warranty{% endif %}</div>
+      {% if ln.serials %}<div class="small mono">{{ ln.serials|join(', ') }}</div>{% endif %}</td>
+    <td>{{ 'Asset' if ln.is_asset else 'Consumable' }}</td>
+    <td class="right">{{ ln.quantity }}</td><td class="right">{{ ln.unit_price|money }}</td><td class="right">{{ ln.tax_percent }}</td>
+    <td class="right">{{ c.taxable|money }}</td><td class="right">{{ c.tax|money }}</td><td class="right">{{ c.charges|money }}</td>
+    <td class="right">{% if c.unit_costs|unique|list|length == 1 %}{{ c.unit_costs[0]|money }}{% else %}{{ c.unit_costs|min|money }}–{{ c.unit_costs|max|money }}{% endif %}</td></tr>
+  {% if ln.assets %}<tr><td></td><td colspan="9" class="small">Assets:
+    {% for a in ln.assets %}<a href="{{ url_for('assets.detail', asset_id=a.id) }}">{{ a.tag }}</a> {{ status_pill(a.status) }}{{ ' ' if not loop.last }}{% endfor %}</td></tr>{% endif %}
+  {% endfor %}
+</table></div></div>
+<p class="help">Cost per unit = taxable value{% if not grn.itc_claimable %} + GST{% endif %} + share of freight and installation, divided over the units (paise are spread so the units add up exactly). Consumable lines are recorded here; they will post to spare-parts stock when that module is added.</p>
+{% endblock %}

@@ -51,6 +51,17 @@ docs/                PRD.txt (requirements), DEPLOYMENT.md, OPERATIONS.md
 | G7 / G14 / FR-16 | QR labels hold a stable LAN URL, and scanning returns to the asset after sign-in. A large red DO-NOT-USE banner appears on out-of-service, missing, condemned or disposed assets. 75 × 25 mm labels; reprints are audited. |
 | Backup, HTTPS | `flask backup` (encrypted, mirrored to a second device, pruned), `restore`, quarterly `restore-test`. Caddy HTTPS config. |
 
+## EAMS FRS work
+
+The EAMS Functional Requirement Specification is being added in slices; see
+**docs/FRS_GAP_ANALYSIS.md** for the full mapping and build order.
+
+| Requirement | Delivered |
+|---|---|
+| FR-2.1 GRN | Goods received notes with tax-inclusive or tax-exclusive prices, GST per line, optional input-tax credit, freight and installation spread by value, a check against the invoice total, and serial numbers per unit. Posting creates one tagged asset per unit. |
+| FR-2.2 CWIP | Received assets stay *Pending commissioning (CWIP)*. They are not depreciated and get no PM work orders. The CWIP register shows how long each asset has waited and the total value. |
+| FR-2.3 Commissioning | Safety, electrical/pressure, functional, accessories and training checks, plus baseline readings and the warranty card (or a reason there is none). A pass sets the capitalisation date (depreciation starts), the warranty dates and the installed location. A fail is kept on record. |
+
 ## Phase 2 and 3 status
 
 | Requirement | Delivered |

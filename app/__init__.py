@@ -66,9 +66,10 @@ def _load_user(token: str):
 
 
 def _register_blueprints(app: Flask) -> None:
-    from .blueprints import admin, assets, audit_log, auth, control, imports, main, masters, privacy, service
+    from .blueprints import (admin, assets, audit_log, auth, control, imports, main, masters, privacy,
+                            procurement, service)
     for bp in (auth.bp, main.bp, assets.bp, masters.bp, admin.bp, imports.bp, audit_log.bp, privacy.bp,
-               service.bp, control.bp):
+               service.bp, control.bp, procurement.bp):
         app.register_blueprint(bp)
 
 
